@@ -82,7 +82,6 @@
     .hx-btn.ghost{background:rgba(255,255,255,.92);color:var(--hx-ph);box-shadow:0 6px 16px rgba(0,0,0,.15)}
 
     /* stats */
-    .hx-stats-wrap{margin-top:-46px;position:relative;z-index:5;padding:0 6% 34px;background:var(--hx-bg)}
     .hx-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
     .hx-stat{background:var(--hx-card);border:1px solid var(--hx-line);border-radius:18px;padding:22px 14px;text-align:center;box-shadow:0 14px 32px rgba(0,0,0,.12)}
     .hx-stat i{font-size:22px;color:var(--hx-p);margin-bottom:6px}
@@ -207,6 +206,30 @@
     @media(hover:none){.hx-pop{display:none}}
     @media(prefers-reduced-motion:reduce){.hx-ring,.nc,.hx-bg .blob,.hx-bg .glyph,.hx-core:before,.hx-core:after,.hx-core i,.hx-hint i,.hx-hero h1 .g{animation:none}}
 
+    /* ---- Core Offerings carousel (improved) ---- */
+    .hx-co h2{background:linear-gradient(90deg,#ffffff,#a3f3c4,#00f2fe,#ffffff);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:hxGrad 7s linear infinite}
+    .hx-co h2:after{content:"";display:block;width:70px;height:4px;border-radius:4px;background:linear-gradient(90deg,#00f2fe,#a3f3c4);margin:12px auto 0}
+    .hx-co .carousel-scene{z-index:10}
+    .hx-co-rings{position:absolute;left:50%;top:72%;width:680px;height:680px;max-width:96vw;max-height:96vw;transform:translate(-50%,-50%) rotateX(74deg);pointer-events:none;z-index:0}
+    .hx-co-rings i{position:absolute;inset:0;border:2px dashed rgba(0,242,254,.4);border-radius:50%;animation:hxRingSpin 40s linear infinite}
+    .hx-co-rings i+i{inset:70px;border-style:solid;border-color:rgba(255,255,255,.2);animation-duration:26s;animation-direction:reverse}
+    @keyframes hxRingSpin{to{transform:rotate(360deg)}}
+    .hx-co .slide-card{transition:filter .6s,box-shadow .6s;filter:brightness(.74) saturate(.85);-webkit-backface-visibility:hidden;backface-visibility:hidden}
+    .hx-co .slide-card.is-front{filter:none;box-shadow:0 0 0 3px rgba(0,242,254,.7),0 0 46px rgba(0,242,254,.55),0 18px 40px rgba(0,0,0,.4)}
+    .hx-co .slide-card i{width:74px;height:74px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff;box-shadow:0 8px 22px rgba(0,0,0,.18);font-size:2.1rem;margin-bottom:14px}
+    .hx-co .slide-card:after{content:"\\2192";position:absolute;right:14px;bottom:12px;width:30px;height:30px;border-radius:50%;background:var(--primary-color,#1b8a4f);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px}
+    .hx-co-arrow{position:absolute;top:calc(50% - 23px);width:46px;height:46px;border-radius:50%;border:none;background:rgba(255,255,255,.16);color:#fff;font-size:18px;cursor:pointer;z-index:12;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:background .2s,transform .2s}
+    .hx-co-arrow:hover{background:rgba(255,255,255,.34);transform:scale(1.12)}
+    .hx-co-arrow.l{left:5%}.hx-co-arrow.r{right:5%}
+    .hx-co-info{position:relative;z-index:10;text-align:center;color:#fff;margin-top:58px;padding:0 6%;font-family:'Poppins',sans-serif}
+    .hx-co-dots{display:flex;gap:10px;justify-content:center}
+    .hx-co-dots b{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.35);cursor:pointer;transition:all .3s}
+    .hx-co-dots b.on{width:30px;border-radius:6px;background:#00f2fe;box-shadow:0 0 12px #00f2fe}
+    .hx-co-info h3{font-size:1.45rem;margin:14px 0 4px;color:#fff;font-weight:700}
+    .hx-co-info p{font-size:.95rem;color:rgba(255,255,255,.85);margin:0 0 14px}
+    @media(max-width:600px){.hx-co-arrow{width:38px;height:38px;font-size:15px}.hx-co-arrow.l{left:2%}.hx-co-arrow.r{right:2%}}
+    @media(prefers-reduced-motion:reduce){.hx-co-rings i,.hx-co h2{animation:none}}
+
     /* ---- animation chrome: progress bar, section dots, scrollers ---- */
     .hx-progress{position:fixed;top:0;left:0;height:4px;width:0;background:linear-gradient(90deg,var(--hx-p),var(--hx-a),#00f2fe);z-index:10001;box-shadow:0 0 10px var(--hx-p);transition:width .12s linear}
     .hx-dots{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:900;display:flex;flex-direction:column;gap:13px}
@@ -277,15 +300,6 @@
 
     function chipHtml() { return chips.map(function (c) { return '<div class="hx-chip"><i class="' + c[0] + '"></i>' + c[1] + '</div>'; }).join(''); }
 
-    var statsHtml = '<div class="hx-stats-wrap"><div class="hx-stats hx-reveal">' + [
-        ['fa-solid fa-layer-group', 5, '', 'Core Service Areas'],
-        ['fa-solid fa-headset', 24, '/7', 'Technical Support'],
-        ['fa-solid fa-language', 6, '', 'Languages on Site'],
-        ['fa-solid fa-calendar-check', 2025, '', 'Established']
-    ].map(function (s) {
-        return '<div class="hx-stat"><i class="' + s[0] + '"></i><b data-count="' + s[1] + '" data-suffix="' + s[2] + '">0</b><span>' + s[3] + '</span></div>';
-    }).join('') + '</div></div>';
-
     var servicesHtml = '<section class="hx-sec"><div class="hx-blob" style="width:320px;height:320px;left:-80px;top:40px"></div>' +
         '<h2 class="hx-title hx-reveal">What We Do</h2><p class="hx-sub hx-reveal">Technology solutions that solve business problems instead of creating unnecessary complexity.</p>' +
         '<div class="hx-grid hx-services">' + services.map(function (s, i) {
@@ -340,7 +354,7 @@
         // 2. Sections before / after the existing "Core Offerings" carousel
         var core = home.querySelector('.core-offerings-section');
         var top = document.createElement('div');
-        top.innerHTML = statsHtml + servicesHtml + showHtml;
+        top.innerHTML = servicesHtml + showHtml;
         var bottom = document.createElement('div');
         bottom.innerHTML = processHtml + marqHtml + bannerHtml;
         if (core) {
@@ -357,6 +371,9 @@
         if (ctaRow) annotate(ctaRow);
 
         buildHero(home);
+        var heroNew = home.querySelector('.hx-hero');
+        if (heroNew && core) home.insertBefore(core, heroNew.nextSibling);   // Core Offerings now sits directly under the hero
+        enhanceCore(core);
 
         // 3. Scroll reveal + counters
         function count(el) {
@@ -489,6 +506,83 @@
         annotate(pop);
     }
 
+    // ---------- Core Offerings (3D carousel): arrows, dots, info panel, glow on the front card ----------
+    function enhanceCore(core) {
+        if (!core || core.__hx) return;
+        var scene = core.querySelector('.carousel-scene'), spinner = core.querySelector('.carousel-spinner');
+        var cards = spinner ? Array.prototype.slice.call(spinner.querySelectorAll('.slide-card')) : [];
+        var n = cards.length;
+        if (!scene || !spinner || !n) return;
+        core.__hx = true;
+        core.classList.add('hx-co');
+        var step = 360 / n;
+
+        var rings = document.createElement('div');
+        rings.className = 'hx-co-rings';
+        rings.innerHTML = '<i></i><i></i>';
+        scene.insertBefore(rings, scene.firstChild);
+
+        ['l', 'r'].forEach(function (side) {
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'hx-co-arrow ' + side;
+            b.setAttribute('aria-label', side === 'l' ? 'Previous' : 'Next');
+            b.innerHTML = '<i class="fa-solid fa-chevron-' + (side === 'l' ? 'left' : 'right') + '"></i>';
+            b.onclick = function (ev) {
+                ev.stopPropagation();
+                if (typeof resetAutoRotate === 'function') resetAutoRotate();
+                window.moveCarousel(side === 'l' ? 1 : -1);
+            };
+            scene.appendChild(b);
+        });
+
+        var info = document.createElement('div');
+        info.className = 'hx-co-info';
+        info.innerHTML = '<div class="hx-co-dots">' + cards.map(function () { return '<b></b>'; }).join('') + '</div>' +
+            '<h3 class="t"></h3><p class="d"></p><button type="button" class="hx-btn ghost go"><span>Learn more</span> <i class="fa-solid fa-arrow-right"></i></button>';
+        var hint = core.querySelector('.carousel-drag-hint');
+        core.insertBefore(info, hint || null);
+        annotate(info);
+
+        var dots = info.querySelectorAll('.hx-co-dots b');
+        var goBtn = info.querySelector('.go'), tEl = info.querySelector('.t'), dEl = info.querySelector('.d');
+        var activeTab = null;
+
+        function frontIndex() {
+            var a = (typeof currentAngle === 'number') ? currentAngle : 0;
+            return ((Math.round(-a / step) % n) + n) % n;
+        }
+        function update() {
+            var k = frontIndex(), c = cards[k];
+            cards.forEach(function (card, i) { card.classList.toggle('is-front', i === k); });
+            Array.prototype.forEach.call(dots, function (d, i) { d.className = i === k ? 'on' : ''; });
+            var h3 = c.querySelector('h3'), p = c.querySelector('p');
+            if (h3 && tEl.innerHTML !== h3.innerHTML) tEl.innerHTML = h3.innerHTML;
+            if (p && dEl.innerHTML !== p.innerHTML) dEl.innerHTML = p.innerHTML;
+            var m = /'([^']+)'/.exec(c.getAttribute('onclick') || '');
+            activeTab = m ? m[1] : null;
+        }
+        function goTo(k) {
+            var diff = k - frontIndex();
+            if (diff > n / 2) diff -= n;
+            if (diff < -n / 2) diff += n;
+            if (typeof currentAngle === 'number') currentAngle -= diff * step;
+            spinner.style.transform = 'rotateY(' + currentAngle + 'deg)';
+            if (typeof resetAutoRotate === 'function') resetAutoRotate();
+            update();
+        }
+        Array.prototype.forEach.call(dots, function (d, i) { d.onclick = function () { goTo(i); }; });
+        goBtn.onclick = function () { if (activeTab && typeof selectTab === 'function') selectTab(activeTab); };
+
+        // keep the panel in step with every rotation (auto, arrows, drag) and with language changes
+        var orig = window.moveCarousel;
+        if (typeof orig === 'function') window.moveCarousel = function (d) { orig(d); update(); };
+        setInterval(update, 1200);
+        // stop auto-rotation while the mouse is on the carousel
+        scene.addEventListener('mouseenter', function () { if (typeof autoRotate !== 'undefined') clearInterval(autoRotate); });
+        scene.addEventListener('mouseleave', function () { if (typeof resetAutoRotate === 'function') resetAutoRotate(); });
+        update();
+    }
+
     // ---------- Multi scrollers: arrows, drag, auto-play ----------
     function makeScroller(wrap) {
         var lane = wrap.querySelector('.hx-lane');
@@ -562,7 +656,7 @@
         var hero = home.querySelector('.hx-hero') || home.querySelector('.hero');
         if (hero && !hero.querySelector('.hx-scrollhint')) {
             var hint = document.createElement('div'); hint.className = 'hx-scrollhint'; hint.innerHTML = '<i class="fa-solid fa-chevron-down"></i>';
-            hint.onclick = function () { var t = home.querySelector('.hx-stats-wrap') || home.querySelector('.hx-sec'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+            hint.onclick = function () { var t = home.querySelector('.core-offerings-section') || home.querySelector('.hx-sec'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
             hero.appendChild(hint);
         }
         Array.prototype.forEach.call(home.querySelectorAll('.hx-scroller'), makeScroller);
