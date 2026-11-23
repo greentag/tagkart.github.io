@@ -206,6 +206,29 @@
     @media(hover:none){.hx-pop{display:none}}
     @media(prefers-reduced-motion:reduce){.hx-ring,.nc,.hx-bg .blob,.hx-bg .glyph,.hx-core:before,.hx-core:after,.hx-core i,.hx-hint i,.hx-hero h1 .g{animation:none}}
 
+    /* ---- Modern touches: glass header, rich footer, breadcrumbs, ripple, focus ---- */
+    header{transition:padding .3s,background .3s,box-shadow .3s}
+    header .logo-icon{transition:height .3s}
+    header.hx-scrolled{background:rgba(255,255,255,.78)!important;-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px);box-shadow:0 6px 24px rgba(0,0,0,.1)!important;padding-top:5px!important;padding-bottom:5px!important}
+    header.hx-scrolled .logo-icon{height:40px!important}
+    body.dark-mode header.hx-scrolled{background:rgba(17,30,24,.78)!important}
+    footer .hx-foot{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.3fr;gap:30px;max-width:1200px;margin:0 auto 22px;padding:14px 4% 26px;text-align:left;border-bottom:1px solid rgba(255,255,255,.14)}
+    footer .hx-foot h4{font-size:14px;letter-spacing:1px;text-transform:uppercase;color:#a3f3c4;margin:0 0 12px;font-weight:700}
+    footer .hx-foot p{font-size:13px;line-height:1.7;opacity:.8;max-width:300px}
+    footer .hx-foot a{display:block;color:rgba(255,255,255,.78);font-size:13px;padding:4px 0;cursor:pointer;text-decoration:none;transition:color .2s,padding .2s}
+    footer .hx-foot a:hover{color:#a3f3c4;padding-left:6px}
+    footer .hx-foot a i{width:20px;color:#a3f3c4}
+    @media(max-width:900px){footer .hx-foot{grid-template-columns:1fr 1fr}}
+    @media(max-width:560px){footer .hx-foot{grid-template-columns:1fr}}
+    .hx-crumb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--text-muted,#666);margin:0 0 14px}
+    .hx-crumb a{color:var(--primary-color,#1b8a4f);cursor:pointer;font-weight:600}
+    .hx-crumb a:hover{text-decoration:underline}
+    .hx-crumb>i{font-size:9px;opacity:.6}
+    .hx-btn,.shop-btn{position:relative;overflow:hidden}
+    .hx-ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.5);transform:scale(0);animation:hxRip .65s ease-out;pointer-events:none}
+    @keyframes hxRip{to{transform:scale(2.6);opacity:0}}
+    a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--primary-color,#1b8a4f);outline-offset:2px}
+
     /* ---- Core Offerings carousel (improved) ---- */
     .hx-co h2{background:linear-gradient(90deg,#ffffff,#a3f3c4,#00f2fe,#ffffff);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:hxGrad 7s linear infinite}
     .hx-co h2:after{content:"";display:block;width:70px;height:4px;border-radius:4px;background:linear-gradient(90deg,#00f2fe,#a3f3c4);margin:12px auto 0}
@@ -404,6 +427,7 @@
         initChrome(home);
         loadOrbitData();
         extras();
+        modernUI();
     }
 
     // ---------- Salesforce hand-off (OFF for now - switch on later) ----------
@@ -638,6 +662,8 @@
         var y = Math.max(window.pageYOffset || 0, de.scrollTop || 0, bd.scrollTop || 0);
         var bar = document.getElementById('hxProgress');
         if (bar) bar.style.width = (max > 0 ? Math.min(100, y / max * 100) : 0) + '%';
+        var hd = document.querySelector('header');
+        if (hd) hd.classList.toggle('hx-scrolled', y > 30);
         var wrap = document.getElementById('hxDots'), home = document.getElementById('homePage');
         if (!wrap || !home) return;
         var visible = home.getClientRects().length > 0;
@@ -692,6 +718,88 @@
                 });
             });
         } catch (err) { console.warn('Orbit data unavailable:', err); }
+    }
+
+    // ---------- Modern touches ----------
+    function richFooter() {
+        var f = document.querySelector('footer');
+        if (!f || f.querySelector('.hx-foot')) return;
+        function lk(fn, label) { return '<a onclick="' + fn + '">' + label + '</a>'; }
+        var d = document.createElement('div');
+        d.className = 'hx-foot';
+        d.innerHTML =
+            '<div><h4>Dhami Group</h4><p>Salesforce, SAP Business One, websites and business automation - built around your business process.</p></div>' +
+            '<div><h4>Quick Links</h4>' + lk('showHome()', 'Home') + lk("selectTab('about')", 'About Us') + lk("selectTab('product')", 'Product') +
+                lk("selectTab('partners')", 'Our Partners') + lk("selectTab('career')", 'Career') + lk("selectTab('contact')", 'Contact') + '</div>' +
+            '<div><h4>Our Services</h4>' + lk("selectTab('serv-crm')", 'CRM Services') + lk("selectTab('serv-erp')", 'ERP Services') + lk("selectTab('serv-web')", 'Web Services') +
+                lk("selectTab('serv-env')", 'Environmental Services') + lk("selectTab('enquire')", 'Enquire') + lk("selectTab('support')", 'Support') + '</div>' +
+            '<div><h4>Contact</h4><a href="tel:+919716938334"><i class="fa-solid fa-phone"></i>9716938334</a><a href="tel:+918586888178"><i class="fa-solid fa-phone"></i>8586888178</a>' +
+                '<a href="mailto:pspujari88@gmail.com"><i class="fa-solid fa-envelope"></i>pspujari88@gmail.com</a><a><i class="fa-solid fa-location-dot"></i>Laxmi Nagar, Delhi</a></div>';
+        f.insertBefore(d, f.firstChild);
+        annotate(d);
+    }
+
+    // "Home > Page" line on top of every inner page (title follows the language)
+    function breadcrumbs() {
+        Array.prototype.forEach.call(document.querySelectorAll('.tab-panel'), function (panel) {
+            if (panel.querySelector('.hx-crumb')) return;
+            var h = panel.querySelector('h3');
+            if (!h) return;
+            var tEl = h.hasAttribute('data-i18n') ? h : h.querySelector('[data-i18n]');
+            var key = tEl ? tEl.getAttribute('data-i18n') : '';
+            var c = document.createElement('div');
+            c.className = 'hx-crumb';
+            c.innerHTML = '<a onclick="showHome()"><i class="fa-solid fa-house"></i> Home</a><i class="fa-solid fa-chevron-right"></i><span' + (key ? ' data-i18n="' + key + '"' : '') + '>' + (tEl ? tEl.innerHTML : h.textContent) + '</span>';
+            var wrapper = panel.querySelector('.about-content-wrapper');
+            (wrapper || panel).insertBefore(c, (wrapper || panel).firstChild);
+            annotate(c);
+        });
+    }
+
+    // remember dark mode, colour theme and language between visits
+    function rememberPrefs() {
+        function load() { try { return JSON.parse(localStorage.getItem('dg_prefs') || '{}'); } catch (err) { return {}; } }
+        function save(patch) { try { var p = load(); Object.keys(patch).forEach(function (k) { p[k] = patch[k]; }); localStorage.setItem('dg_prefs', JSON.stringify(p)); } catch (err) { /* storage blocked */ } }
+        function wrap(name, after) {
+            var o = window[name];
+            if (typeof o !== 'function') return;
+            window[name] = function () { var r = o.apply(this, arguments); try { after.apply(this, arguments); } catch (err) { /* ignore */ } return r; };
+        }
+        var p = load();
+        // restore first, then start listening (so restoring does not overwrite anything)
+        if (p.dark && !document.body.classList.contains('dark-mode') && typeof window.toggleTheme === 'function') window.toggleTheme();
+        if (p.custom && typeof window.applyCustomColor === 'function') window.applyCustomColor(p.custom);
+        else if (p.preset && typeof window.selectPresetTheme === 'function') window.selectPresetTheme(p.preset);
+        if (p.lang && p.lang !== 'en' && typeof window.changeLanguage === 'function' && typeof translations !== 'undefined' && translations[p.lang]) {
+            var sel = Array.prototype.filter.call(document.querySelectorAll('select'), function (s) { return (s.getAttribute('onchange') || '').indexOf('changeLanguage') === 0; })[0];
+            if (sel) sel.value = p.lang;
+            window.changeLanguage(p.lang);
+        }
+        wrap('toggleTheme', function () { save({ dark: document.body.classList.contains('dark-mode') }); });
+        wrap('selectPresetTheme', function (n) { save({ preset: n, custom: null }); });
+        wrap('applyCustomColor', function (hex) { save({ custom: hex }); });
+        wrap('changeLanguage', function (l) { save({ lang: l }); });
+    }
+
+    // soft ripple on buttons
+    function rippleEffect() {
+        if (reduced) return;
+        document.addEventListener('click', function (ev) {
+            var b = ev.target.closest && ev.target.closest('.hx-btn, .shop-btn');
+            if (!b) return;
+            var r = b.getBoundingClientRect(), d = Math.max(r.width, r.height), s = document.createElement('span');
+            s.className = 'hx-ripple';
+            s.style.cssText = 'width:' + d + 'px;height:' + d + 'px;left:' + (ev.clientX - r.left - d / 2) + 'px;top:' + (ev.clientY - r.top - d / 2) + 'px';
+            b.appendChild(s);
+            setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 700);
+        });
+    }
+
+    function modernUI() {
+        richFooter();
+        breadcrumbs();
+        rippleEffect();
+        rememberPrefs();
     }
 
     // ---------- Extras: partners, support, WhatsApp, contact + enquiry forms ----------
