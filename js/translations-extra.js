@@ -18,7 +18,7 @@
         'hx_ph_name', 'hx_ph_email', 'hx_ph_mobile', 'hx_ph_company', 'hx_ph_msg', 'hx_svc_ph', 'hx_other',
         'hx_m_fill', 'hx_m_phone', 'hx_sending', 'hx_m_ok', 'hx_m_fail',
         'hx_jb_t', 'hx_jb_s', 'hx_jb_b', 'hx_view',
-        'hx_h1a', 'hx_h1b', 'hx_h_sub', 'hx_h_hint', 'hx_pop_p', 'hx_pop_j', 'hx_pop_open'
+        'hx_h1a', 'hx_h1b', 'hx_h_sub', 'hx_h_hint', 'hx_pop_p', 'hx_pop_j', 'hx_pop_open', 'hx_f_links'
     ];
 
     var T = {
@@ -93,7 +93,8 @@
             'Click any object to explore',
             'Latest products',
             'Open positions',
-            'Open page'
+            'Open page',
+            'Quick Links'
         ],
         hi: [
             'उत्पाद देखें',
@@ -166,7 +167,8 @@
             'देखने के लिए किसी भी ऑब्जेक्ट पर क्लिक करें',
             'नवीनतम उत्पाद',
             'खुली भूमिकाएँ',
-            'पेज खोलें'
+            'पेज खोलें',
+            'त्वरित लिंक'
         ],
         es: [
             'Explorar Productos',
@@ -239,7 +241,8 @@
             'Haga clic en cualquier objeto para explorar',
             'Últimos productos',
             'Puestos abiertos',
-            'Abrir página'
+            'Abrir página',
+            'Enlaces Rápidos'
         ],
         fr: [
             'Découvrir les Produits',
@@ -312,7 +315,8 @@
             'Cliquez sur un objet pour explorer',
             'Derniers produits',
             'Postes ouverts',
-            'Ouvrir la page'
+            'Ouvrir la page',
+            'Liens Rapides'
         ],
         de: [
             'Produkte Entdecken',
@@ -385,7 +389,8 @@
             'Klicken Sie auf ein Objekt, um mehr zu erfahren',
             'Neueste Produkte',
             'Offene Stellen',
-            'Seite öffnen'
+            'Seite öffnen',
+            'Schnellzugriff'
         ],
         zh: [
             '浏览产品',
@@ -458,7 +463,8 @@
             '点击任意对象开始探索',
             '最新产品',
             '开放职位',
-            '打开页面'
+            '打开页面',
+            '快速链接'
         ]
     };
 
