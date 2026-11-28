@@ -90,6 +90,7 @@ async function fetchPublicData() {
     }
 
     // A. Products
+    showProductSkeleton();
     try {
         const { data: products, error: prodErr } = await sb
             .from('products')
@@ -404,12 +405,12 @@ function renderProductCards(products) {
             let thumbs = '';
             if (imgs.length > 1) {
                 thumbs = `<div style="display:flex; gap:4px; margin-top:6px; width:120px; flex-wrap:wrap; align-items:center;">` +
-                    imgs.slice(0, 4).map((u, i) => `<img src="${escapeHtml(u)}" alt="" onclick="openLightbox('${pid0}', ${i})" style="width:26px; height:26px; object-fit:contain; background:#fff; border:1px solid #dbe8e0; border-radius:4px; cursor:pointer;" onerror="this.style.display='none'">`).join('') +
+                    imgs.slice(0, 4).map((u, i) => `<img loading="lazy" src="${escapeHtml(u)}" alt="" onclick="openLightbox('${pid0}', ${i})" style="width:26px; height:26px; object-fit:contain; background:#fff; border:1px solid #dbe8e0; border-radius:4px; cursor:pointer;" onerror="this.style.display='none'">`).join('') +
                     (imgs.length > 4 ? `<span onclick="openLightbox('${pid0}', 4)" style="font-size:11px; color:#1b8a4f; font-weight:700; cursor:pointer;">+${imgs.length - 4}</span>` : '') +
                     `</div>`;
             }
             imgTag = `<div>
-                <img src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.name)}" title="Click to view${imgs.length > 1 ? ' all ' + imgs.length + ' photos' : ''}" onclick="openLightbox('${pid0}', 0)" style="width:120px; height:120px; object-fit:contain; background:#fff; padding:4px; box-sizing:border-box; border-radius:8px; border:1px solid #eaeaea; cursor:zoom-in;" onerror="this.onerror=null; this.src='https://placehold.co/120x120?text=No+Image';">
+                <img loading="lazy" decoding="async" src="${escapeHtml(imgs[0])}" alt="${escapeHtml(p.name)}" title="Click to view${imgs.length > 1 ? ' all ' + imgs.length + ' photos' : ''}" onclick="openLightbox('${pid0}', 0)" style="width:120px; height:120px; object-fit:contain; background:#fff; padding:4px; box-sizing:border-box; border-radius:8px; border:1px solid #eaeaea; cursor:zoom-in;" onerror="this.onerror=null; this.src='https://placehold.co/120x120?text=No+Image';">
                 ${thumbs}
             </div>`;
         } else {
@@ -613,8 +614,19 @@ function injectFocusStyles() {
     st.textContent = `
         @keyframes hlPulse { 0% { box-shadow: 0 0 0 0 var(--primary-color, #1b8a4f); } 70% { box-shadow: 0 0 0 20px rgba(0,0,0,0); } 100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); } }
         .hl { outline: 3px solid var(--primary-color, #1b8a4f); outline-offset: 4px; animation: hlPulse 1.2s ease-out 3; }
+        @keyframes skel { to { background-position: -200% 0; } }
+        .skel { background: linear-gradient(90deg, #e9f0ec 25%, #f7fbf9 37%, #e9f0ec 63%); background-size: 200% 100%; animation: skel 1.3s linear infinite; border-radius: 8px; }
+        .skel-card { display: flex; gap: 20px; align-items: center; background: #fff; border: 1px solid #dbe8e0; border-radius: 12px; padding: 18px 24px; }
     `;
     document.head.appendChild(st);
+}
+
+// grey shimmering placeholders while the product list is loading
+function showProductSkeleton() {
+    const box = document.getElementById('publicProductsContainer');
+    if (!box || box.querySelector('.shop-wrap')) return;
+    const card = '<div class="skel-card"><div class="skel" style="width:110px;height:110px;flex-shrink:0;"></div><div style="flex:1;"><div class="skel" style="height:16px;width:40%;margin-bottom:12px;"></div><div class="skel" style="height:12px;width:85%;margin-bottom:8px;"></div><div class="skel" style="height:12px;width:60%;"></div></div><div class="skel" style="width:110px;height:36px;"></div></div>';
+    box.innerHTML = '<div style="width:100%;max-width:1100px;margin:20px auto 0;display:flex;flex-direction:column;gap:16px;">' + card + card + card + '</div>';
 }
 
 function toggleProductDetails(id, forceOpen) {
