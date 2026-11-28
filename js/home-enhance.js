@@ -799,7 +799,8 @@
         richFooter();
         breadcrumbs();
         rippleEffect();
-        rememberPrefs();
+        // main.js resets theme + language to the defaults in its own DOMContentLoaded handler, which runs after this one -> restore afterwards
+        setTimeout(rememberPrefs, 0);
     }
 
     // ---------- Extras: partners, support, WhatsApp, contact + enquiry forms ----------
