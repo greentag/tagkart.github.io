@@ -4,6 +4,17 @@
 const SUPABASE_URL = "https://yuyndtoqcwawlhrjespt.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl1eW5kdG9xY3dhd2xocmplc3B0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA1MDkzOTIsImV4cCI6MjEwNjA4NTM5Mn0.TJ1DuBlYANnTNogfbt5WB64UsxNjVUyNkLR2gpHqNR0";
 
+// ---- Password-recovery link: detect it BEFORE the Supabase client reads and clears the URL hash ----
+const RECOVERY_LINK = /(^|[#&?])type=recovery/.test(window.location.hash + window.location.search);
+const LINK_ERROR = (function () {
+    const m = /error_description=([^&]+)/.exec(window.location.hash + window.location.search);
+    return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
+})();
+let recoveryMode = RECOVERY_LINK;   // true while the visitor is setting a new password (dashboard must stay closed)
+let loginNote = '';                 // message for the login box after a forced sign-out
+let currentUserEmail = '';
+let currentRole = '';
+
 var sb = (typeof window.supabase !== 'undefined' && window.supabase.createClient)
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: { persistSession: true, storage: window.sessionStorage, autoRefreshToken: true }
@@ -91,6 +102,8 @@ function generateCaptcha() {
 function openLoginModal() {
     const fModal = document.getElementById('forgotPassModal');
     if (fModal) fModal.style.display = 'none';
+    const npModal = document.getElementById('newPassModal');
+    if (npModal) npModal.style.display = 'none';
     const modal = document.getElementById('loginModal');
     if (modal) {
         modal.style.display = 'flex';
@@ -106,9 +119,12 @@ function closeLoginModal() {
 }
 
 function openForgotModal() {
+    const typed = (document.getElementById('loginId') || {}).value || '';
     closeLoginModal();
     const fModal = document.getElementById('forgotPassModal');
     if (fModal) fModal.style.display = 'flex';
+    const re = document.getElementById('resetEmail');
+    if (re && !re.value && typed) re.value = typed;   // reuse the e-mail already typed on the login form
 }
 
 function closeForgotModal() {
@@ -159,10 +175,11 @@ if (sb) {
         let websiteView = document.getElementById('websiteView');
         const user = session ? session.user : null;
 
+        if (event === 'PASSWORD_RECOVERY') recoveryMode = true;
+        if (recoveryMode && user) { showNewPasswordModal(); return; }   // never open the dashboard while a new password is being set
+
         if (user) {
-            if (adminPortal) adminPortal.style.display = 'block';
             if (websiteView) websiteView.style.display = 'none';
-            closeLoginModal();
 
             let emailPrefix = user.email.split('@')[0];
             let defaultName = emailPrefix.charAt(0).toUpperCase() + emailPrefix.slice(1);
@@ -190,14 +207,27 @@ if (sb) {
                     uName = "Prakash Dhami (Admin)";
                 }
 
+                if (data && !isActiveStatus(data.status)) {
+                    loginNote = 'Your account has been deactivated. Please contact the administrator.';
+                    await sb.auth.signOut();
+                    return;
+                }
                 if (adminName) adminName.innerText = uName;
                 if (adminRole) adminRole.innerText = uRole;
-                applyPermissions(uRole);
+                const av = document.getElementById('adminAvatar');
+                if (av) av.textContent = (uName || '?').trim().charAt(0).toUpperCase();
+                currentUserEmail = user.email;
+                currentRole = uRole;
+                if (!applyPermissions(uRole)) return;   // no dashboard access: signed out with a message
             } catch (e) {
                 if (adminName) adminName.innerText = defaultName;
                 if (adminRole) adminRole.innerText = "System Administrator";
+                currentUserEmail = user.email;
+                currentRole = "System Administrator";
                 applyPermissions("System Administrator");
             }
+            if (adminPortal) adminPortal.style.display = 'block';
+            closeLoginModal();
 
             fetchProducts();
             fetchJobs();
@@ -209,6 +239,7 @@ if (sb) {
             stopInactivityTracker();
             if (adminPortal) adminPortal.style.display = 'none';
             if (websiteView) websiteView.style.display = 'block';
+            if (loginNote && !recoveryMode) { openLoginModal(); showLoginError(loginNote); loginNote = ''; }
         }
     });
 }
@@ -221,29 +252,29 @@ function applyPermissions(role) {
         order: document.getElementById('nav-manage-order'),
         msg: document.getElementById('nav-manage-msg')
     };
-    if (!nav.prod || !nav.car || !nav.user) return;
+    if (!nav.prod || !nav.car || !nav.user) return true;
     Object.values(nav).forEach(el => { if (el) el.style.display = 'none'; });
     const show = (key) => { if (nav[key]) nav[key].style.display = 'block'; };
 
     if (role === "System Administrator") {
         ['prod', 'car', 'user', 'order', 'msg'].forEach(show);
-        switchAdminTab('manage-prod');
     } else if (role === "Manager - Both") {
         ['prod', 'car', 'order', 'msg'].forEach(show);
-        switchAdminTab('manage-prod');
     } else if (role === "Only Manage Product") {
         ['prod', 'order'].forEach(show);
-        switchAdminTab('manage-prod');
     } else if (role === "Only Manage Career") {
         show('car');
-        switchAdminTab('manage-car');
     } else {
-        alert("You don't have access to the Dashboard!");
-        logoutUser();
+        loginNote = "You do not have access to the dashboard. Please contact the administrator.";
+        sb.auth.signOut();
+        return false;
     }
+    switchAdminTab('dashboard');
+    return true;
 }
 
 function switchAdminTab(id) {
+    if (id === 'dashboard') renderOverview();
     document.querySelectorAll('.admin-section').forEach(s => s.style.display = 'none');
     let activeSec = document.getElementById('admin-' + id);
     if (activeSec) activeSec.style.display = 'block';
@@ -252,43 +283,68 @@ function switchAdminTab(id) {
     if (navElem) navElem.classList.add('active');
 }
 
+// ---------- login ----------
+let failedLogins = 0, lockUntil = 0;
+
+function setBusy(btn, busy, text) {
+    if (!btn) return;
+    if (!btn.dataset.label) btn.dataset.label = btn.innerHTML;
+    btn.disabled = busy;
+    btn.innerHTML = busy ? '<i class="fa-solid fa-spinner fa-spin"></i> ' + text : btn.dataset.label;
+}
+function showAlert(id, msg, kind) {
+    const box = document.getElementById(id);
+    if (!box) return;
+    box.textContent = msg;
+    box.className = 'lg-alert ' + (kind || 'bad');
+    box.style.display = 'block';
+}
+function showLoginError(msg) {
+    showAlert('loginError', msg, 'bad');
+    const card = document.querySelector('#loginModal .lg-card');
+    if (card) { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+}
+function showLoginInfo(msg) { showAlert('loginError', msg, 'ok'); }
+function friendlyAuthError(msg) {
+    if (/invalid login credentials/i.test(msg)) return 'Incorrect email or password.';
+    if (/email not confirmed/i.test(msg)) return 'Please confirm your email address first (check your inbox).';
+    if (/rate limit|too many/i.test(msg)) return 'Too many attempts. Please wait a few minutes and try again.';
+    return msg;
+}
+function togglePass(id, btn) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const show = el.type === 'password';
+    el.type = show ? 'text' : 'password';
+    if (btn) btn.innerHTML = '<i class="fa-regular fa-eye' + (show ? '-slash' : '') + '"></i>';
+}
+
 async function handleLogin() {
-    let email = document.getElementById('loginId').value.trim();
-    let pass = document.getElementById('loginPass').value;
-    let ans = parseInt(document.getElementById('captchaAnswer').value, 10);
-    let errBox = document.getElementById('loginError');
+    const email = document.getElementById('loginId').value.trim();
+    const pass = document.getElementById('loginPass').value;
+    const ans = parseInt(document.getElementById('captchaAnswer').value, 10);
+    const errBox = document.getElementById('loginError');
+    if (errBox) errBox.style.display = 'none';
 
-    if (!email || !pass) {
-        errBox.style.display = 'block';
-        errBox.innerText = "Enter email and password.";
-        return;
+    if (Date.now() < lockUntil) {
+        return showLoginError('Too many failed attempts. Try again in ' + Math.ceil((lockUntil - Date.now()) / 1000) + ' seconds.');
     }
-    if (ans !== captchaCorrect) {
-        errBox.style.display = 'block';
-        errBox.innerText = "Incorrect Captcha!";
-        generateCaptcha();
-        return;
-    }
-
-    if (!sb) {
-        alert("Supabase SDK not loaded. Check connection.");
-        return;
-    }
+    if (!email || !pass) return showLoginError('Please enter both email and password.');
+    if (isNaN(ans) || ans !== captchaCorrect) { generateCaptcha(); return showLoginError('Incorrect captcha answer. Please try the new question.'); }
+    if (!sb) return showLoginError('Could not load the Supabase library. Check your connection and refresh.');
 
     const btn = document.getElementById('btnLogin');
-    if (btn) btn.innerText = "Verifying...";
-
-    const { data, error } = await sb.auth.signInWithPassword({
-        email: email,
-        password: pass
-    });
-
-    if (btn) btn.innerText = "Verify & Login";
+    setBusy(btn, true, 'Signing in...');
+    const { error } = await sb.auth.signInWithPassword({ email: email, password: pass });
+    setBusy(btn, false);
 
     if (error) {
-        errBox.style.display = 'block';
-        errBox.innerText = error.message;
+        failedLogins++;
+        if (failedLogins >= 5) { lockUntil = Date.now() + 30000; failedLogins = 0; }
+        showLoginError(friendlyAuthError(error.message));
         generateCaptcha();
+    } else {
+        failedLogins = 0;   // onAuthStateChange opens the dashboard
     }
 }
 
@@ -298,24 +354,87 @@ async function logoutUser() {
     window.location.reload();
 }
 
-async function sendResetLink() {
-    let email = document.getElementById('resetEmail').value.trim();
-    let msg = document.getElementById('resetMessage');
-    if (email && sb) {
-        const { error } = await sb.auth.resetPasswordForEmail(email, {
-            redirectTo: window.location.href
-        });
+// ---------- forgot password: e-mail a reset link ----------
+let resetCooldownTimer = null;
 
-        if (error) {
-            msg.style.display = 'block';
-            msg.style.color = '#e34f26';
-            msg.innerText = error.message;
-        } else {
-            msg.style.display = 'block';
-            msg.style.color = '#1b8a4f';
-            msg.innerText = "Reset link sent successfully to your email!";
-        }
+async function sendResetLink() {
+    const email = document.getElementById('resetEmail').value.trim();
+    const btn = document.getElementById('btnReset');
+    const msg = document.getElementById('resetMessage');
+    if (msg) msg.style.display = 'none';
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showAlert('resetMessage', 'Please enter your registered email address.', 'bad');
+    if (!sb) return showAlert('resetMessage', 'Could not load the Supabase library. Check your connection and refresh.', 'bad');
+
+    setBusy(btn, true, 'Sending...');
+    // the link must come back to THIS page (add the same address in Supabase > Authentication > URL Configuration)
+    const redirectTo = window.location.origin + window.location.pathname;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: redirectTo });
+    setBusy(btn, false);
+
+    if (error) {
+        const limited = /rate limit|too many|seconds/i.test(error.message);
+        return showAlert('resetMessage', limited ? 'Too many requests. Please wait a few minutes before trying again.' : error.message, 'bad');
     }
+    // same answer whether or not the address exists, so nobody can probe which emails are registered
+    showAlert('resetMessage', 'If this email is registered, a password reset link is on its way. Please check your inbox (and the spam folder). The link works for 1 hour.', 'ok');
+
+    // short cool-down against repeated clicks
+    let left = 60;
+    btn.disabled = true;
+    clearInterval(resetCooldownTimer);
+    resetCooldownTimer = setInterval(function () {
+        left--;
+        btn.innerHTML = 'Send again in ' + left + 's';
+        if (left <= 0) { clearInterval(resetCooldownTimer); btn.disabled = false; btn.innerHTML = btn.dataset.label; }
+    }, 1000);
+}
+
+// ---------- set a new password (opened from the e-mail link) ----------
+function showNewPasswordModal() {
+    ['loginModal', 'forgotPassModal'].forEach(function (id) { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+    const adminPortal = document.getElementById('adminPortal');
+    if (adminPortal) adminPortal.style.display = 'none';
+    const m = document.getElementById('newPassModal');
+    if (m) m.style.display = 'flex';
+}
+
+function passwordScore(v) {
+    let s = 0;
+    if (v.length >= 8) s++;
+    if (v.length >= 12) s++;
+    if (/[a-z]/.test(v) && /[A-Z]/.test(v)) s++;
+    if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) s++;
+    return s;
+}
+function updatePwMeter() {
+    const v = document.getElementById('newPass').value;
+    const bar = document.querySelector('#pwMeter i');
+    const s = v ? Math.max(1, passwordScore(v)) : 0;
+    if (bar) { bar.style.width = (s * 25) + '%'; bar.style.background = ['#ddd', '#e34f26', '#f59e0b', '#84cc16', '#1b8a4f'][s]; }
+}
+
+async function submitNewPassword() {
+    const p1 = document.getElementById('newPass').value;
+    const p2 = document.getElementById('newPass2').value;
+    const btn = document.getElementById('btnNewPass');
+    if (p1.length < 8) return showAlert('newPassMessage', 'Password must be at least 8 characters.', 'bad');
+    if (!/[A-Za-z]/.test(p1) || !/\d/.test(p1)) return showAlert('newPassMessage', 'Use at least one letter and one number.', 'bad');
+    if (p1 !== p2) return showAlert('newPassMessage', 'The two passwords do not match.', 'bad');
+
+    setBusy(btn, true, 'Saving...');
+    const { error } = await sb.auth.updateUser({ password: p1 });
+    setBusy(btn, false);
+    if (error) return showAlert('newPassMessage', error.message, 'bad');
+
+    // done: remove the recovery session and ask for a normal login with the new password
+    recoveryMode = false;
+    try { window.history.replaceState(null, '', window.location.pathname); } catch (e) { /* ignore */ }
+    await sb.auth.signOut();
+    document.getElementById('newPass').value = '';
+    document.getElementById('newPass2').value = '';
+    openLoginModal();
+    showLoginInfo('Your password has been updated. Please sign in with your new password.');
 }
 
 // ====================================================
@@ -816,7 +935,7 @@ async function fetchUsers() {
             <td><strong>${esc(u.name)}</strong></td>
             <td>${esc(u.email)}</td>
             <td><span style="color:#007bb5; font-weight:600;">${esc(u.role)}</span></td>
-            <td><span class="status-badge status-active">${esc(u.status || 'Active')}</span></td>
+            <td style="white-space:nowrap;"><label class="switch" title="Allow / block dashboard access"><input type="checkbox" class="status-toggle" ${isActiveStatus(u.status) ? 'checked' : ''}><span class="slider"></span></label><span class="status-badge ${isActiveStatus(u.status) ? 'status-active' : 'status-inactive'}">${isActiveStatus(u.status) ? 'Active' : 'Inactive'}</span></td>
             <td>
                 <button class="btn-table-action btn-view-act" title="View"><i class="fa-solid fa-eye"></i></button>
                 <button class="btn-table-action btn-edit-act" title="Edit"><i class="fa-solid fa-pen"></i></button>
@@ -827,6 +946,8 @@ async function fetchUsers() {
         row.querySelector('.btn-view-act').addEventListener('click', () => alert(`User: ${u.name}\nEmail: ${u.email}\nRole: ${u.role}`));
         row.querySelector('.btn-edit-act').addEventListener('click', () => populateEditUser(u.id));
         row.querySelector('.btn-delete-act').addEventListener('click', () => deleteDoc('users', u.id));
+        row.querySelector('.status-toggle').addEventListener('change', (e) => toggleUserStatus(u, e.target.checked, e.target));
+        if (!isActiveStatus(u.status)) row.style.opacity = '0.6';
         t.appendChild(row);
     });
 }
@@ -1068,11 +1189,141 @@ function viewEnquiry(id) {
         <div style="background:#f8fbf9; border:1px solid #dbe8e0; border-radius:8px; padding:12px; white-space:pre-wrap;">${esc(m.message)}</div>`);
 }
 
+// ====================================================
+// 10. DASHBOARD OVERVIEW + USER ACTIVATION
+// ====================================================
+const PERMS = {
+    products: ['System Administrator', 'Manager - Both', 'Only Manage Product'],
+    jobs: ['System Administrator', 'Manager - Both', 'Only Manage Career'],
+    users: ['System Administrator'],
+    orders: ['System Administrator', 'Manager - Both', 'Only Manage Product'],
+    messages: ['System Administrator', 'Manager - Both']
+};
+function can(k) { return PERMS[k].indexOf(currentRole) !== -1; }
+
+async function toggleUserStatus(u, makeActive, checkbox) {
+    if (!makeActive) {
+        if (currentUserEmail && u.email && u.email.toLowerCase() === currentUserEmail.toLowerCase()) {
+            alert('You cannot deactivate your own account.');
+            checkbox.checked = true;
+            return;
+        }
+        if (u.role === 'System Administrator') {
+            const others = currentUsers.filter(x => x.id !== u.id && x.role === 'System Administrator' && isActiveStatus(x.status));
+            if (others.length === 0) {
+                alert('At least one active System Administrator is required.');
+                checkbox.checked = true;
+                return;
+            }
+        }
+        if (!confirm('Deactivate ' + u.name + '?\nThey will not be able to open the dashboard until you activate them again.')) {
+            checkbox.checked = true;
+            return;
+        }
+    }
+    const { error } = await sb.from('users').update({ status: makeActive ? 'Active' : 'Inactive' }).eq('id', u.id);
+    if (error) alert('Could not update the user: ' + error.message);
+    fetchUsers();
+}
+
+function goToNew() {
+    const newOrders = can('orders') ? currentOrders.filter(o => o.status === 'New').length : 0;
+    switchAdminTab(newOrders > 0 ? 'manage-order' : (can('messages') ? 'manage-msg' : 'dashboard'));
+}
+
+function renderOverview() {
+    const cardsBox = document.getElementById('ovCards');
+    if (!cardsBox) return;
+    const name = ((document.getElementById('adminNameDisplay') || {}).textContent || '').replace(/\s*\(Admin\)/, '').trim();
+    const hr = new Date().getHours();
+    const g = document.getElementById('ovGreeting');
+    if (g) g.textContent = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (name && name !== 'Loading...' ? ', ' + name.split(' ')[0] : '');
+    const d = document.getElementById('ovDate');
+    if (d) d.textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+    const newOrders = currentOrders.filter(o => o.status === 'New').length;
+    const newMsgs = currentEnquiries.filter(m => m.status === 'New').length;
+    const cards = [];
+    if (can('products')) cards.push({ ic: 'fa-boxes-stacked', c: '#1b8a4f,#056664', n: currentProducts.filter(p => isActiveStatus(p.status)).length, l: 'Active products', s: currentProducts.length + ' in total', tab: 'manage-prod' });
+    if (can('jobs')) cards.push({ ic: 'fa-briefcase', c: '#8b5cf6,#6d28d9', n: currentJobs.filter(j => isActiveStatus(j.status)).length, l: 'Open positions', s: currentJobs.length + ' in total', tab: 'manage-car' });
+    if (can('users')) cards.push({ ic: 'fa-users-gear', c: '#0ea5e9,#0369a1', n: currentUsers.filter(u => isActiveStatus(u.status)).length, l: 'Active users', s: currentUsers.length + ' in total', tab: 'manage-user' });
+    if (can('orders')) cards.push({ ic: 'fa-cart-shopping', c: '#f59e0b,#ea580c', n: newOrders, l: 'New orders', s: currentOrders.length + ' in total', tab: 'manage-order' });
+    if (can('messages')) cards.push({ ic: 'fa-inbox', c: '#ec4899,#be185d', n: newMsgs, l: 'New messages', s: currentEnquiries.length + ' in total', tab: 'manage-msg' });
+    cardsBox.innerHTML = cards.map(c => `<div class="ov-card" onclick="switchAdminTab('${c.tab}')"><div class="ov-ic" style="background:linear-gradient(135deg,${c.c})"><i class="fa-solid ${c.ic}"></i></div><div><b>${c.n}</b><span>${c.l}</span><small>${c.s}</small></div></div>`).join('');
+
+    // bell in the top bar
+    const bell = (can('orders') ? newOrders : 0) + (can('messages') ? newMsgs : 0);
+    const bb = document.getElementById('bellBadge');
+    if (bb) { bb.textContent = bell; bb.style.display = bell > 0 ? 'inline-block' : 'none'; }
+
+    const panel = (id, show) => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; };
+    panel('ovPanelOrders', can('orders'));
+    panel('ovPanelMsgs', can('messages'));
+    panel('ovPanelBars', can('orders'));
+    panel('ovPanelCats', can('products'));
+
+    const money = o => Number(o.total) > 0 ? fmtMoney(o.total) : 'Quote';
+    const ordersEl = document.getElementById('ovOrders');
+    if (ordersEl) ordersEl.innerHTML = currentOrders.length ? currentOrders.slice(0, 5).map(o =>
+        `<div class="ov-row"><div><strong>${esc(o.order_no)}</strong><small>${esc(o.customer_name)} &middot; ${fmtDate(o.created_at)}</small></div><div style="text-align:right;"><strong>${money(o)}</strong><br><span class="status-badge ${o.status === 'New' ? 'status-inactive' : 'status-active'}">${esc(o.status || 'New')}</span></div></div>`).join('') : '<div class="ov-empty">No orders yet.</div>';
+    const msgsEl = document.getElementById('ovMsgs');
+    if (msgsEl) msgsEl.innerHTML = currentEnquiries.length ? currentEnquiries.slice(0, 5).map(m =>
+        `<div class="ov-row"><div><strong>${esc(m.name)}</strong><small>${esc(String(m.message || '').slice(0, 60))}${String(m.message || '').length > 60 ? '...' : ''}</small></div><span class="status-badge ${m.status === 'New' ? 'status-inactive' : 'status-active'}">${esc(m.status || 'New')}</span></div>`).join('') : '<div class="ov-empty">No messages yet.</div>';
+
+    const bars = (items) => {
+        const max = Math.max(1, ...items.map(i => i[1]));
+        return items.map(i => `<div class="ov-bar"><label>${esc(i[0])}</label><i style="width:${Math.round(i[1] / max * 100)}%"></i><em>${i[1]}</em></div>`).join('') || '<div class="ov-empty">No data yet.</div>';
+    };
+    const barsEl = document.getElementById('ovBars');
+    if (barsEl) barsEl.innerHTML = bars(ORDER_STATUSES.map(s => [s, currentOrders.filter(o => (o.status || 'New') === s).length]));
+    const catsEl = document.getElementById('ovCats');
+    if (catsEl) {
+        const map = {};
+        currentProducts.forEach(p => { const k = p.category || 'Other'; map[k] = (map[k] || 0) + 1; });
+        catsEl.innerHTML = bars(Object.keys(map).map(k => [k, map[k]]));
+    }
+}
+
+// the lists refresh the overview whenever they reload
+['fetchProducts', 'fetchJobs', 'fetchUsers', 'fetchOrders', 'fetchEnquiries'].forEach(function (name) {
+    const original = window[name];
+    if (typeof original !== 'function') return;
+    window[name] = async function () {
+        const r = await original.apply(this, arguments);
+        try { renderOverview(); } catch (e) { /* ignore */ }
+        return r;
+    };
+});
+
 function initPortal() {
     // each step on its own, so one failing step can never leave the captcha stuck on "Loading..."
     [loadDefaultAdminTheme, generateCaptcha, renderImageManager].forEach(function (fn) {
         try { fn(); } catch (e) { console.error(fn.name + ' failed:', e); }
     });
+    // Enter key submits the forms
+    [['loginId', handleLogin], ['loginPass', handleLogin], ['captchaAnswer', handleLogin], ['resetEmail', sendResetLink], ['newPass2', submitNewPassword]].forEach(function (p) {
+        const el = document.getElementById(p[0]);
+        if (el) el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') p[1](); });
+    });
+    const np = document.getElementById('newPass');
+    if (np) np.addEventListener('input', updatePwMeter);
+
+    if (RECOVERY_LINK) {
+        // opened from the "reset password" e-mail: wait for Supabase to confirm the link
+        const lm = document.getElementById('loginModal');
+        if (lm) lm.style.display = 'none';
+        setTimeout(function () {
+            const npm = document.getElementById('newPassModal');
+            if (recoveryMode && npm && npm.style.display !== 'flex') {
+                recoveryMode = false;
+                openForgotModal();
+                showAlert('resetMessage', 'This reset link could not be verified. Please request a new one.', 'bad');
+            }
+        }, 6000);
+    } else if (LINK_ERROR) {
+        openForgotModal();
+        showAlert('resetMessage', /expired|invalid/i.test(LINK_ERROR) ? 'This reset link is invalid or has expired. Please request a new one.' : LINK_ERROR, 'bad');
+    }
     if (!sb) {
         const box = document.getElementById('loginError');
         if (box) {
