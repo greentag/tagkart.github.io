@@ -1,3 +1,9 @@
+// A password-reset e-mail link may open the public home page (when the redirect address is not listed in Supabase).
+// Forward it to the admin page, which finishes the reset.
+if (/(^|[#&?])type=recovery|error_code=otp_expired/.test(window.location.hash) && !/\/admin\/?/.test(window.location.pathname)) {
+    window.location.replace(window.location.pathname.replace(/[^/]*$/, '') + 'admin/' + window.location.hash);
+}
+
 // ====================================================
 // 1. SUPABASE CLIENT INITIALIZATION
 // ====================================================
