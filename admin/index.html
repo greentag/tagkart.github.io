@@ -365,6 +365,85 @@
         #detailModal .login-box { max-width: 720px; max-height: 88vh; overflow: auto; }
         #detailModal .login-box h2 { text-align: left; font-size: 20px; margin: 4px 0 12px; }
         #detailModal p { margin: 0 0 10px; line-height: 1.6; }
+
+        /* ===== Login / forgot password / new password ===== */
+        .lg-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; overflow: auto; background: radial-gradient(circle at 20% 15%, #0d5c34 0, #07271c 45%, #041511 100%); }
+        .lg-overlay:before, .lg-overlay:after { content: ""; position: absolute; border-radius: 50%; filter: blur(90px); opacity: .45; animation: lgDrift 14s ease-in-out infinite; pointer-events: none; }
+        .lg-overlay:before { width: 460px; height: 460px; background: #1b8a4f; left: -120px; top: -100px; }
+        .lg-overlay:after { width: 420px; height: 420px; background: #00b4d8; right: -100px; bottom: -120px; animation-delay: -7s; }
+        @keyframes lgDrift { 50% { transform: translate(40px, 30px) scale(1.12); } }
+        .lg-card { position: relative; z-index: 1; width: min(940px, 100%); display: grid; grid-template-columns: 1.05fr 1fr; border-radius: 22px; overflow: hidden; background: #fff; box-shadow: 0 30px 80px rgba(0,0,0,.45); animation: lgIn .5s ease-out; }
+        .lg-card.mini { width: min(460px, 100%); grid-template-columns: 1fr; }
+        @keyframes lgIn { from { opacity: 0; transform: translateY(24px) scale(.98); } to { opacity: 1; transform: none; } }
+        .lg-card.shake { animation: lgShake .4s; }
+        @keyframes lgShake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+        .lg-side { position: relative; padding: 38px 34px; color: #fff; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; background: linear-gradient(145deg, #0d5c34, #056664 60%, #0a7d86); }
+        .lg-brand { font-weight: 700; font-size: 18px; letter-spacing: 1.5px; display: flex; align-items: center; gap: 10px; text-transform: uppercase; }
+        .lg-art { position: relative; height: 190px; }
+        .lg-art .core { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.5); display: flex; align-items: center; justify-content: center; font-size: 30px; box-shadow: 0 0 40px rgba(255,255,255,.25); }
+        .lg-art .core:before, .lg-art .core:after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); animation: lgPulse 3s ease-out infinite; }
+        .lg-art .core:after { animation-delay: 1.5s; }
+        @keyframes lgPulse { from { transform: scale(1); opacity: .8; } to { transform: scale(2.2); opacity: 0; } }
+        .lg-art span { position: absolute; width: 50px; height: 50px; border-radius: 14px; background: rgba(255,255,255,.2); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; font-size: 22px; animation: lgBob 5s ease-in-out infinite; box-shadow: 0 10px 24px rgba(0,0,0,.2); }
+        .lg-art .o1 { left: 8%; top: 8%; } .lg-art .o2 { right: 10%; top: 4%; animation-delay: -1.2s; } .lg-art .o3 { left: 14%; bottom: 4%; animation-delay: -2.4s; } .lg-art .o4 { right: 8%; bottom: 10%; animation-delay: -3.6s; }
+        @keyframes lgBob { 50% { transform: translateY(-12px); } }
+        .lg-side h2 { margin: 0 0 6px; font-size: 24px; }
+        .lg-side p { margin: 0 0 12px; font-size: 13.5px; opacity: .85; line-height: 1.6; }
+        .lg-side ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+        .lg-side li { padding: 4px 0; opacity: .92; } .lg-side li i { color: #a3f3c4; margin-right: 8px; }
+        .lg-form { padding: 38px 40px; display: flex; flex-direction: column; justify-content: center; }
+        .lg-form h1 { margin: 6px 0 4px; font-size: 26px; color: #0d5c34; }
+        .lg-form .sub { margin: 0 0 20px; font-size: 13.5px; color: #777; line-height: 1.6; }
+        .lg-back { font-size: 12.5px; color: #777; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; width: fit-content; }
+        .lg-back:hover { color: var(--primary-color); }
+        .lg-icon { width: 58px; height: 58px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #fff; background: linear-gradient(135deg, var(--primary-color), var(--accent-color)); box-shadow: 0 10px 22px rgba(0,0,0,.18); margin-bottom: 8px; }
+        .lg-field { position: relative; margin-bottom: 14px; }
+        .lg-field > i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #999; }
+        .lg-field input { width: 100%; padding: 13px 44px 13px 40px; border: 1.5px solid #dcdcdc; border-radius: 12px; font-family: inherit; font-size: 14px; outline: none; transition: border-color .2s, box-shadow .2s; background: #fff; }
+        .lg-field input:focus { border-color: var(--primary-color); box-shadow: 0 0 0 4px rgba(27,138,79,.12); }
+        .lg-field .eye { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #888; cursor: pointer; padding: 8px; width: auto; font-size: 15px; }
+        .lg-captcha { display: flex; align-items: center; gap: 10px; background: #f3f8f5; border: 1.5px dashed var(--primary-color); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; }
+        .lg-captcha #captchaQuestion { font-weight: 700; color: #0d5c34; letter-spacing: 2px; font-size: 16px; cursor: pointer; user-select: none; flex: 1; }
+        .lg-captcha .refresh { background: none; border: none; cursor: pointer; color: var(--primary-color); font-size: 15px; width: auto; padding: 6px; }
+        .lg-captcha input { width: 96px; padding: 8px; border: 1.5px solid #ccc; border-radius: 8px; text-align: center; font-weight: 600; font-family: inherit; outline: none; }
+        .lg-row { text-align: right; margin-bottom: 14px; font-size: 13px; }
+        .lg-row a { color: var(--primary-color); cursor: pointer; font-weight: 600; text-decoration: none; } .lg-row a:hover { text-decoration: underline; }
+        .lg-btn { width: 100%; border: none; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 600; font-family: inherit; color: #fff; cursor: pointer; background: linear-gradient(135deg, var(--primary-color), var(--accent-color)); box-shadow: 0 10px 22px rgba(0,0,0,.18); transition: transform .2s, box-shadow .2s, opacity .2s; }
+        .lg-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 28px rgba(0,0,0,.24); }
+        .lg-btn:disabled { opacity: .7; cursor: wait; transform: none; }
+        .lg-alert { display: none; border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 12px; line-height: 1.5; }
+        .lg-alert.bad { background: #fdecea; color: #b3261e; border: 1px solid #f5c2bd; }
+        .lg-alert.ok { background: #e6f4ea; color: #1e6b3a; border: 1px solid #bfe3c9; }
+        .pw-meter { height: 6px; border-radius: 4px; background: #e5e5e5; margin: -6px 0 14px; overflow: hidden; }
+        .pw-meter i { display: block; height: 100%; width: 0; transition: width .3s, background .3s; }
+        @media (max-width: 760px) { .lg-card { grid-template-columns: 1fr; } .lg-side { display: none; } .lg-form { padding: 30px 24px; } }
+
+        /* ===== Dashboard overview ===== */
+        .ad-avatar { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 10px; background: linear-gradient(135deg, var(--primary-color), var(--accent-color)); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; box-shadow: 0 8px 20px rgba(0,0,0,.18); }
+        .ad-bell { position: relative; background: rgba(255,255,255,.18); border: none; color: #fff; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; font-size: 16px; }
+        .ad-bell span { position: absolute; top: -4px; right: -4px; background: #e34f26; border-radius: 10px; font-size: 10px; font-weight: 700; padding: 1px 6px; display: none; }
+        .ov-hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; position: relative; overflow: hidden; color: #fff; border-radius: 18px; padding: 26px 30px; margin-bottom: 22px; background: linear-gradient(120deg, var(--primary-hover), var(--primary-color) 55%, var(--accent-color)); }
+        .ov-hero:after { content: ""; position: absolute; right: -60px; top: -70px; width: 230px; height: 230px; border-radius: 50%; background: rgba(255,255,255,.12); }
+        .ov-hero h2 { margin: 0 0 4px; font-size: 24px; color: #fff; } .ov-hero p { margin: 0; opacity: .9; font-size: 13.5px; }
+        .ov-actions { display: flex; gap: 10px; flex-wrap: wrap; position: relative; z-index: 1; }
+        .ov-actions button { border: none; border-radius: 50px; padding: 10px 18px; font-weight: 600; font-size: 13px; cursor: pointer; background: rgba(255,255,255,.95); color: var(--primary-hover); font-family: inherit; transition: transform .2s; }
+        .ov-actions button:hover { transform: translateY(-2px); }
+        .ov-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 22px; }
+        .ov-card { background: #fff; border: 1px solid #e6eee9; border-radius: 16px; padding: 18px; display: flex; align-items: center; gap: 14px; cursor: pointer; transition: transform .25s, box-shadow .25s; box-shadow: 0 2px 10px rgba(0,0,0,.04); }
+        .ov-card:hover { transform: translateY(-4px); box-shadow: 0 14px 28px rgba(0,0,0,.1); }
+        .ov-ic { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22px; flex-shrink: 0; }
+        .ov-card b { display: block; font-size: 26px; color: #222; line-height: 1.1; } .ov-card span { font-size: 12.5px; color: #777; } .ov-card small { display: block; font-size: 11.5px; color: #999; }
+        .ov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+        .ov-panel { background: #fff; border: 1px solid #e6eee9; border-radius: 16px; padding: 18px 20px; }
+        .ov-panel h3 { margin: 0 0 12px; font-size: 15px; color: #333; display: flex; justify-content: space-between; align-items: center; }
+        .ov-panel h3 a { font-size: 12px; color: var(--primary-color); cursor: pointer; font-weight: 600; }
+        .ov-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #f0f3f1; font-size: 13.5px; }
+        .ov-row:last-child { border: none; } .ov-row small { color: #888; display: block; }
+        .ov-empty { color: #999; font-size: 13px; padding: 10px 0; }
+        .ov-bar { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 12.5px; }
+        .ov-bar label { width: 96px; color: #555; flex-shrink: 0; }
+        .ov-bar i { display: block; height: 10px; border-radius: 6px; background: linear-gradient(90deg, var(--primary-color), var(--accent-color)); min-width: 4px; transition: width .6s; }
+        .ov-bar em { font-style: normal; color: #333; font-weight: 600; }
     </style>
 
     <!-- Supabase CDN Client -->
@@ -388,6 +467,7 @@
                     <input type="color" id="customColorPickerAdmin" onchange="applyCustomColor(this.value)" title="Choose Custom Color" style="width: 28px; height: 28px; border: none; cursor: pointer; border-radius: 50%; background: none;">
                 </div>
 
+                <button class="ad-bell" onclick="goToNew()" title="New orders and messages"><i class="fa-solid fa-bell"></i><span id="bellBadge">0</span></button>
                 <button onclick="logoutUser()" style="background: #e34f26; color: white; border: none; padding: 8px 18px; border-radius: 20px; cursor: pointer; font-weight: 600;"><i class="fa-solid fa-sign-out-alt"></i> Logout</button>
             </div>
         </div>
@@ -395,12 +475,13 @@
         <div class="admin-layout">
             <div class="admin-sidebar">
                 <div class="admin-profile">
-                    <i class="fa-solid fa-user-shield"></i>
+                    <div class="ad-avatar" id="adminAvatar"><i class="fa-solid fa-user-shield"></i></div>
                     <h3 id="adminNameDisplay">Loading...</h3>
                     <p id="adminRoleDisplay">Administrator</p>
                 </div>
                 <div class="admin-menu">
-                    <a id="nav-manage-prod" class="active" onclick="switchAdminTab('manage-prod')"><i class="fa-solid fa-boxes-stacked"></i> Manage Products</a>
+                    <a id="nav-dashboard" class="active" onclick="switchAdminTab('dashboard')"><i class="fa-solid fa-gauge-high"></i> Dashboard</a>
+                    <a id="nav-manage-prod" onclick="switchAdminTab('manage-prod')"><i class="fa-solid fa-boxes-stacked"></i> Manage Products</a>
                     <a id="nav-manage-car" onclick="switchAdminTab('manage-car')"><i class="fa-solid fa-briefcase"></i> Manage Careers</a>
                     <a id="nav-manage-user" onclick="switchAdminTab('manage-user')"><i class="fa-solid fa-users-gear"></i> Manage Users</a>
                     <a id="nav-manage-order" onclick="switchAdminTab('manage-order')"><i class="fa-solid fa-cart-shopping"></i> Orders <span class="nav-badge" id="orderBadge">0</span></a>
@@ -409,8 +490,27 @@
             </div>
 
             <div class="admin-content">
+                <!-- Dashboard Overview -->
+                <div id="admin-dashboard" class="admin-section">
+                    <div class="ov-hero">
+                        <div><h2 id="ovGreeting">Welcome back</h2><p id="ovDate"></p></div>
+                        <div class="ov-actions">
+                            <button onclick="switchAdminTab('manage-prod')"><i class="fa-solid fa-plus"></i> Add product</button>
+                            <button onclick="switchAdminTab('manage-car')"><i class="fa-solid fa-briefcase"></i> Post a job</button>
+                            <button onclick="goToNew()"><i class="fa-solid fa-bell"></i> What's new</button>
+                        </div>
+                    </div>
+                    <div class="ov-cards" id="ovCards"></div>
+                    <div class="ov-grid">
+                        <div class="ov-panel" id="ovPanelOrders"><h3>Recent orders <a onclick="switchAdminTab('manage-order')">View all</a></h3><div id="ovOrders"></div></div>
+                        <div class="ov-panel" id="ovPanelMsgs"><h3>Recent messages <a onclick="switchAdminTab('manage-msg')">View all</a></h3><div id="ovMsgs"></div></div>
+                        <div class="ov-panel" id="ovPanelBars"><h3>Orders by status</h3><div id="ovBars"></div></div>
+                        <div class="ov-panel" id="ovPanelCats"><h3>Products by category</h3><div id="ovCats"></div></div>
+                    </div>
+                </div>
+
                 <!-- Products Tab -->
-                <div id="admin-manage-prod" class="admin-section">
+                <div id="admin-manage-prod" class="admin-section" style="display: none;">
                     <h2 style="color: var(--primary-hover); margin-top: 0;">Manage Products</h2>
                     <div class="admin-card">
                         <div class="form-grid">
@@ -544,54 +644,68 @@
         </div>
     </div>
 
-    <!-- LOGIN MODAL -->
-    <div class="modal-overlay" id="loginModal" style="display: flex;">
-        <div class="login-box">
-            <div style="position: absolute; top: 15px; left: 20px; display: flex; align-items: center; gap: 6px;">
-                <select id="themeSelectModal" onchange="selectPresetTheme(this.value)" style="padding: 2px 4px; font-size: 11px; border-radius: 4px; border: 1px solid #ccc; font-weight: 600;">
-                    <option value="emerald">🟢 Emerald</option>
-                    <option value="royal-blue">🔵 Blue</option>
-                    <option value="cyber-purple">🟣 Purple</option>
-                    <option value="sunset-orange">🟠 Sunset</option>
-                </select>
-                <input type="color" id="customColorPickerModal" onchange="applyCustomColor(this.value)" title="Choose Custom Color" style="width: 22px; height: 22px; border: none; cursor: pointer; border-radius: 50%; background: none;">
+    <!-- LOGIN -->
+    <div class="lg-overlay" id="loginModal" style="display: flex;">
+        <div class="lg-card">
+            <div class="lg-side">
+                <div class="lg-brand"><i class="fa-solid fa-earth-americas"></i> Dhami Group</div>
+                <div class="lg-art">
+                    <span class="o1"><i class="fa-brands fa-salesforce"></i></span><span class="o2"><i class="fa-solid fa-chart-line"></i></span>
+                    <span class="o3"><i class="fa-solid fa-code"></i></span><span class="o4"><i class="fa-solid fa-seedling"></i></span>
+                    <div class="core"><i class="fa-solid fa-shield-halved"></i></div>
+                </div>
+                <div>
+                    <h2>Cloud Portal</h2>
+                    <p>Manage products, careers, orders and users from one secure place.</p>
+                    <ul>
+                        <li><i class="fa-solid fa-circle-check"></i> Role-based access for every team member</li>
+                        <li><i class="fa-solid fa-circle-check"></i> Live orders and customer messages</li>
+                        <li><i class="fa-solid fa-circle-check"></i> Protected sign-in with captcha</li>
+                    </ul>
+                </div>
             </div>
-
-            <i class="fa-solid fa-xmark close-modal" onclick="closeLoginModal()"></i>
-            <h2>Secure Portal Login</h2>
-
-            <div class="input-group">
-                <i class="fa-solid fa-envelope"></i>
-                <input type="email" id="loginId" placeholder="Email Address" required>
+            <div class="lg-form">
+                <a class="lg-back" href="../"><i class="fa-solid fa-arrow-left"></i> Back to website</a>
+                <h1>Welcome back</h1>
+                <p class="sub">Sign in to your dashboard</p>
+                <div class="lg-field"><i class="fa-solid fa-envelope"></i><input type="email" id="loginId" placeholder="Email address" autocomplete="username"></div>
+                <div class="lg-field"><i class="fa-solid fa-lock"></i><input type="password" id="loginPass" placeholder="Password" autocomplete="current-password"><button type="button" class="eye" onclick="togglePass('loginPass', this)" aria-label="Show password"><i class="fa-regular fa-eye"></i></button></div>
+                <div class="lg-captcha"><span id="captchaQuestion" onclick="generateCaptcha()" title="New question">Loading...</span><button type="button" class="refresh" onclick="generateCaptcha()" aria-label="New captcha"><i class="fa-solid fa-rotate"></i></button><input type="number" id="captchaAnswer" placeholder="Answer"></div>
+                <div class="lg-row"><a onclick="openForgotModal()">Forgot password?</a></div>
+                <div id="loginError" class="lg-alert"></div>
+                <button class="lg-btn" id="btnLogin" onclick="handleLogin()">Sign in <i class="fa-solid fa-arrow-right"></i></button>
             </div>
-            <div class="input-group">
-                <i class="fa-solid fa-lock"></i>
-                <input type="password" id="loginPass" placeholder="Password" required>
-            </div>
-            
-            <div class="captcha-box">
-                <span class="captcha-text" id="captchaQuestion" title="Click to refresh captcha" onclick="generateCaptcha()">Loading...</span>
-                <input type="number" id="captchaAnswer" placeholder="Answer" required>
-            </div>
-            
-            <a class="forgot-link" onclick="openForgotModal()">Forgot Password?</a>
-            <button onclick="handleLogin()" id="btnLogin">Verify & Login</button>
-            <div class="login-error" id="loginError">Invalid Credentials.</div>
         </div>
     </div>
 
-    <!-- RESET PASSWORD MODAL -->
-    <div class="modal-overlay" id="forgotPassModal" style="display: none;">
-        <div class="login-box">
-            <i class="fa-solid fa-xmark close-modal" onclick="closeForgotModal()"></i>
-            <h2>Reset Password</h2>
-            <div class="input-group">
-                <i class="fa-solid fa-envelope"></i>
-                <input type="email" id="resetEmail" placeholder="Email Address" required>
+    <!-- FORGOT PASSWORD -->
+    <div class="lg-overlay" id="forgotPassModal" style="display: none;">
+        <div class="lg-card mini">
+            <div class="lg-form">
+                <a class="lg-back" onclick="closeForgotModal()"><i class="fa-solid fa-arrow-left"></i> Back to sign in</a>
+                <div class="lg-icon"><i class="fa-solid fa-key"></i></div>
+                <h1>Reset your password</h1>
+                <p class="sub">Enter the email address you registered with. We will send you a link to set a new password.</p>
+                <div class="lg-field"><i class="fa-solid fa-envelope"></i><input type="email" id="resetEmail" placeholder="Registered email address" autocomplete="email"></div>
+                <div id="resetMessage" class="lg-alert"></div>
+                <button class="lg-btn" id="btnReset" onclick="sendResetLink()">Send reset link</button>
             </div>
-            <button onclick="sendResetLink()" style="background: #e34f26;">Send Reset Link</button>
-            <p id="resetMessage" style="color: #1b8a4f; font-size: 13px; text-align: center; margin-top: 10px; display: none;">Reset link sent successfully to your email!</p>
-            <a class="forgot-link" style="margin-top: 15px; text-align: center;" onclick="openLoginModal()">Back to Login</a>
+        </div>
+    </div>
+
+    <!-- SET NEW PASSWORD (opened from the e-mail link) -->
+    <div class="lg-overlay" id="newPassModal" style="display: none;">
+        <div class="lg-card mini">
+            <div class="lg-form">
+                <div class="lg-icon"><i class="fa-solid fa-lock-open"></i></div>
+                <h1>Set a new password</h1>
+                <p class="sub">Choose a strong password you have not used before. At least 8 characters, with letters and numbers.</p>
+                <div class="lg-field"><i class="fa-solid fa-lock"></i><input type="password" id="newPass" placeholder="New password" autocomplete="new-password"><button type="button" class="eye" onclick="togglePass('newPass', this)" aria-label="Show password"><i class="fa-regular fa-eye"></i></button></div>
+                <div class="pw-meter" id="pwMeter"><i></i></div>
+                <div class="lg-field"><i class="fa-solid fa-lock"></i><input type="password" id="newPass2" placeholder="Confirm new password" autocomplete="new-password"><button type="button" class="eye" onclick="togglePass('newPass2', this)" aria-label="Show password"><i class="fa-regular fa-eye"></i></button></div>
+                <div id="newPassMessage" class="lg-alert"></div>
+                <button class="lg-btn" id="btnNewPass" onclick="submitNewPassword()">Save new password</button>
+            </div>
         </div>
     </div>
 
@@ -614,6 +728,17 @@
 // ====================================================
 const SUPABASE_URL = "https://yuyndtoqcwawlhrjespt.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl1eW5kdG9xY3dhd2xocmplc3B0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA1MDkzOTIsImV4cCI6MjEwNjA4NTM5Mn0.TJ1DuBlYANnTNogfbt5WB64UsxNjVUyNkLR2gpHqNR0";
+
+// ---- Password-recovery link: detect it BEFORE the Supabase client reads and clears the URL hash ----
+const RECOVERY_LINK = /(^|[#&?])type=recovery/.test(window.location.hash + window.location.search);
+const LINK_ERROR = (function () {
+    const m = /error_description=([^&]+)/.exec(window.location.hash + window.location.search);
+    return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
+})();
+let recoveryMode = RECOVERY_LINK;   // true while the visitor is setting a new password (dashboard must stay closed)
+let loginNote = '';                 // message for the login box after a forced sign-out
+let currentUserEmail = '';
+let currentRole = '';
 
 var sb = (typeof window.supabase !== 'undefined' && window.supabase.createClient)
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -702,6 +827,8 @@ function generateCaptcha() {
 function openLoginModal() {
     const fModal = document.getElementById('forgotPassModal');
     if (fModal) fModal.style.display = 'none';
+    const npModal = document.getElementById('newPassModal');
+    if (npModal) npModal.style.display = 'none';
     const modal = document.getElementById('loginModal');
     if (modal) {
         modal.style.display = 'flex';
@@ -717,9 +844,12 @@ function closeLoginModal() {
 }
 
 function openForgotModal() {
+    const typed = (document.getElementById('loginId') || {}).value || '';
     closeLoginModal();
     const fModal = document.getElementById('forgotPassModal');
     if (fModal) fModal.style.display = 'flex';
+    const re = document.getElementById('resetEmail');
+    if (re && !re.value && typed) re.value = typed;   // reuse the e-mail already typed on the login form
 }
 
 function closeForgotModal() {
@@ -770,10 +900,11 @@ if (sb) {
         let websiteView = document.getElementById('websiteView');
         const user = session ? session.user : null;
 
+        if (event === 'PASSWORD_RECOVERY') recoveryMode = true;
+        if (recoveryMode && user) { showNewPasswordModal(); return; }   // never open the dashboard while a new password is being set
+
         if (user) {
-            if (adminPortal) adminPortal.style.display = 'block';
             if (websiteView) websiteView.style.display = 'none';
-            closeLoginModal();
 
             let emailPrefix = user.email.split('@')[0];
             let defaultName = emailPrefix.charAt(0).toUpperCase() + emailPrefix.slice(1);
@@ -801,14 +932,27 @@ if (sb) {
                     uName = "Prakash Dhami (Admin)";
                 }
 
+                if (data && !isActiveStatus(data.status)) {
+                    loginNote = 'Your account has been deactivated. Please contact the administrator.';
+                    await sb.auth.signOut();
+                    return;
+                }
                 if (adminName) adminName.innerText = uName;
                 if (adminRole) adminRole.innerText = uRole;
-                applyPermissions(uRole);
+                const av = document.getElementById('adminAvatar');
+                if (av) av.textContent = (uName || '?').trim().charAt(0).toUpperCase();
+                currentUserEmail = user.email;
+                currentRole = uRole;
+                if (!applyPermissions(uRole)) return;   // no dashboard access: signed out with a message
             } catch (e) {
                 if (adminName) adminName.innerText = defaultName;
                 if (adminRole) adminRole.innerText = "System Administrator";
+                currentUserEmail = user.email;
+                currentRole = "System Administrator";
                 applyPermissions("System Administrator");
             }
+            if (adminPortal) adminPortal.style.display = 'block';
+            closeLoginModal();
 
             fetchProducts();
             fetchJobs();
@@ -820,6 +964,7 @@ if (sb) {
             stopInactivityTracker();
             if (adminPortal) adminPortal.style.display = 'none';
             if (websiteView) websiteView.style.display = 'block';
+            if (loginNote && !recoveryMode) { openLoginModal(); showLoginError(loginNote); loginNote = ''; }
         }
     });
 }
@@ -832,29 +977,29 @@ function applyPermissions(role) {
         order: document.getElementById('nav-manage-order'),
         msg: document.getElementById('nav-manage-msg')
     };
-    if (!nav.prod || !nav.car || !nav.user) return;
+    if (!nav.prod || !nav.car || !nav.user) return true;
     Object.values(nav).forEach(el => { if (el) el.style.display = 'none'; });
     const show = (key) => { if (nav[key]) nav[key].style.display = 'block'; };
 
     if (role === "System Administrator") {
         ['prod', 'car', 'user', 'order', 'msg'].forEach(show);
-        switchAdminTab('manage-prod');
     } else if (role === "Manager - Both") {
         ['prod', 'car', 'order', 'msg'].forEach(show);
-        switchAdminTab('manage-prod');
     } else if (role === "Only Manage Product") {
         ['prod', 'order'].forEach(show);
-        switchAdminTab('manage-prod');
     } else if (role === "Only Manage Career") {
         show('car');
-        switchAdminTab('manage-car');
     } else {
-        alert("You don't have access to the Dashboard!");
-        logoutUser();
+        loginNote = "You do not have access to the dashboard. Please contact the administrator.";
+        sb.auth.signOut();
+        return false;
     }
+    switchAdminTab('dashboard');
+    return true;
 }
 
 function switchAdminTab(id) {
+    if (id === 'dashboard') renderOverview();
     document.querySelectorAll('.admin-section').forEach(s => s.style.display = 'none');
     let activeSec = document.getElementById('admin-' + id);
     if (activeSec) activeSec.style.display = 'block';
@@ -863,43 +1008,68 @@ function switchAdminTab(id) {
     if (navElem) navElem.classList.add('active');
 }
 
+// ---------- login ----------
+let failedLogins = 0, lockUntil = 0;
+
+function setBusy(btn, busy, text) {
+    if (!btn) return;
+    if (!btn.dataset.label) btn.dataset.label = btn.innerHTML;
+    btn.disabled = busy;
+    btn.innerHTML = busy ? '<i class="fa-solid fa-spinner fa-spin"></i> ' + text : btn.dataset.label;
+}
+function showAlert(id, msg, kind) {
+    const box = document.getElementById(id);
+    if (!box) return;
+    box.textContent = msg;
+    box.className = 'lg-alert ' + (kind || 'bad');
+    box.style.display = 'block';
+}
+function showLoginError(msg) {
+    showAlert('loginError', msg, 'bad');
+    const card = document.querySelector('#loginModal .lg-card');
+    if (card) { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+}
+function showLoginInfo(msg) { showAlert('loginError', msg, 'ok'); }
+function friendlyAuthError(msg) {
+    if (/invalid login credentials/i.test(msg)) return 'Incorrect email or password.';
+    if (/email not confirmed/i.test(msg)) return 'Please confirm your email address first (check your inbox).';
+    if (/rate limit|too many/i.test(msg)) return 'Too many attempts. Please wait a few minutes and try again.';
+    return msg;
+}
+function togglePass(id, btn) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const show = el.type === 'password';
+    el.type = show ? 'text' : 'password';
+    if (btn) btn.innerHTML = '<i class="fa-regular fa-eye' + (show ? '-slash' : '') + '"></i>';
+}
+
 async function handleLogin() {
-    let email = document.getElementById('loginId').value.trim();
-    let pass = document.getElementById('loginPass').value;
-    let ans = parseInt(document.getElementById('captchaAnswer').value, 10);
-    let errBox = document.getElementById('loginError');
+    const email = document.getElementById('loginId').value.trim();
+    const pass = document.getElementById('loginPass').value;
+    const ans = parseInt(document.getElementById('captchaAnswer').value, 10);
+    const errBox = document.getElementById('loginError');
+    if (errBox) errBox.style.display = 'none';
 
-    if (!email || !pass) {
-        errBox.style.display = 'block';
-        errBox.innerText = "Enter email and password.";
-        return;
+    if (Date.now() < lockUntil) {
+        return showLoginError('Too many failed attempts. Try again in ' + Math.ceil((lockUntil - Date.now()) / 1000) + ' seconds.');
     }
-    if (ans !== captchaCorrect) {
-        errBox.style.display = 'block';
-        errBox.innerText = "Incorrect Captcha!";
-        generateCaptcha();
-        return;
-    }
-
-    if (!sb) {
-        alert("Supabase SDK not loaded. Check connection.");
-        return;
-    }
+    if (!email || !pass) return showLoginError('Please enter both email and password.');
+    if (isNaN(ans) || ans !== captchaCorrect) { generateCaptcha(); return showLoginError('Incorrect captcha answer. Please try the new question.'); }
+    if (!sb) return showLoginError('Could not load the Supabase library. Check your connection and refresh.');
 
     const btn = document.getElementById('btnLogin');
-    if (btn) btn.innerText = "Verifying...";
-
-    const { data, error } = await sb.auth.signInWithPassword({
-        email: email,
-        password: pass
-    });
-
-    if (btn) btn.innerText = "Verify & Login";
+    setBusy(btn, true, 'Signing in...');
+    const { error } = await sb.auth.signInWithPassword({ email: email, password: pass });
+    setBusy(btn, false);
 
     if (error) {
-        errBox.style.display = 'block';
-        errBox.innerText = error.message;
+        failedLogins++;
+        if (failedLogins >= 5) { lockUntil = Date.now() + 30000; failedLogins = 0; }
+        showLoginError(friendlyAuthError(error.message));
         generateCaptcha();
+    } else {
+        failedLogins = 0;   // onAuthStateChange opens the dashboard
     }
 }
 
@@ -909,24 +1079,87 @@ async function logoutUser() {
     window.location.reload();
 }
 
-async function sendResetLink() {
-    let email = document.getElementById('resetEmail').value.trim();
-    let msg = document.getElementById('resetMessage');
-    if (email && sb) {
-        const { error } = await sb.auth.resetPasswordForEmail(email, {
-            redirectTo: window.location.href
-        });
+// ---------- forgot password: e-mail a reset link ----------
+let resetCooldownTimer = null;
 
-        if (error) {
-            msg.style.display = 'block';
-            msg.style.color = '#e34f26';
-            msg.innerText = error.message;
-        } else {
-            msg.style.display = 'block';
-            msg.style.color = '#1b8a4f';
-            msg.innerText = "Reset link sent successfully to your email!";
-        }
+async function sendResetLink() {
+    const email = document.getElementById('resetEmail').value.trim();
+    const btn = document.getElementById('btnReset');
+    const msg = document.getElementById('resetMessage');
+    if (msg) msg.style.display = 'none';
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return showAlert('resetMessage', 'Please enter your registered email address.', 'bad');
+    if (!sb) return showAlert('resetMessage', 'Could not load the Supabase library. Check your connection and refresh.', 'bad');
+
+    setBusy(btn, true, 'Sending...');
+    // the link must come back to THIS page (add the same address in Supabase > Authentication > URL Configuration)
+    const redirectTo = window.location.origin + window.location.pathname;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: redirectTo });
+    setBusy(btn, false);
+
+    if (error) {
+        const limited = /rate limit|too many|seconds/i.test(error.message);
+        return showAlert('resetMessage', limited ? 'Too many requests. Please wait a few minutes before trying again.' : error.message, 'bad');
     }
+    // same answer whether or not the address exists, so nobody can probe which emails are registered
+    showAlert('resetMessage', 'If this email is registered, a password reset link is on its way. Please check your inbox (and the spam folder). The link works for 1 hour.', 'ok');
+
+    // short cool-down against repeated clicks
+    let left = 60;
+    btn.disabled = true;
+    clearInterval(resetCooldownTimer);
+    resetCooldownTimer = setInterval(function () {
+        left--;
+        btn.innerHTML = 'Send again in ' + left + 's';
+        if (left <= 0) { clearInterval(resetCooldownTimer); btn.disabled = false; btn.innerHTML = btn.dataset.label; }
+    }, 1000);
+}
+
+// ---------- set a new password (opened from the e-mail link) ----------
+function showNewPasswordModal() {
+    ['loginModal', 'forgotPassModal'].forEach(function (id) { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+    const adminPortal = document.getElementById('adminPortal');
+    if (adminPortal) adminPortal.style.display = 'none';
+    const m = document.getElementById('newPassModal');
+    if (m) m.style.display = 'flex';
+}
+
+function passwordScore(v) {
+    let s = 0;
+    if (v.length >= 8) s++;
+    if (v.length >= 12) s++;
+    if (/[a-z]/.test(v) && /[A-Z]/.test(v)) s++;
+    if (/\d/.test(v) && /[^A-Za-z0-9]/.test(v)) s++;
+    return s;
+}
+function updatePwMeter() {
+    const v = document.getElementById('newPass').value;
+    const bar = document.querySelector('#pwMeter i');
+    const s = v ? Math.max(1, passwordScore(v)) : 0;
+    if (bar) { bar.style.width = (s * 25) + '%'; bar.style.background = ['#ddd', '#e34f26', '#f59e0b', '#84cc16', '#1b8a4f'][s]; }
+}
+
+async function submitNewPassword() {
+    const p1 = document.getElementById('newPass').value;
+    const p2 = document.getElementById('newPass2').value;
+    const btn = document.getElementById('btnNewPass');
+    if (p1.length < 8) return showAlert('newPassMessage', 'Password must be at least 8 characters.', 'bad');
+    if (!/[A-Za-z]/.test(p1) || !/\d/.test(p1)) return showAlert('newPassMessage', 'Use at least one letter and one number.', 'bad');
+    if (p1 !== p2) return showAlert('newPassMessage', 'The two passwords do not match.', 'bad');
+
+    setBusy(btn, true, 'Saving...');
+    const { error } = await sb.auth.updateUser({ password: p1 });
+    setBusy(btn, false);
+    if (error) return showAlert('newPassMessage', error.message, 'bad');
+
+    // done: remove the recovery session and ask for a normal login with the new password
+    recoveryMode = false;
+    try { window.history.replaceState(null, '', window.location.pathname); } catch (e) { /* ignore */ }
+    await sb.auth.signOut();
+    document.getElementById('newPass').value = '';
+    document.getElementById('newPass2').value = '';
+    openLoginModal();
+    showLoginInfo('Your password has been updated. Please sign in with your new password.');
 }
 
 // ====================================================
@@ -1427,7 +1660,7 @@ async function fetchUsers() {
             <td><strong>${esc(u.name)}</strong></td>
             <td>${esc(u.email)}</td>
             <td><span style="color:#007bb5; font-weight:600;">${esc(u.role)}</span></td>
-            <td><span class="status-badge status-active">${esc(u.status || 'Active')}</span></td>
+            <td style="white-space:nowrap;"><label class="switch" title="Allow / block dashboard access"><input type="checkbox" class="status-toggle" ${isActiveStatus(u.status) ? 'checked' : ''}><span class="slider"></span></label><span class="status-badge ${isActiveStatus(u.status) ? 'status-active' : 'status-inactive'}">${isActiveStatus(u.status) ? 'Active' : 'Inactive'}</span></td>
             <td>
                 <button class="btn-table-action btn-view-act" title="View"><i class="fa-solid fa-eye"></i></button>
                 <button class="btn-table-action btn-edit-act" title="Edit"><i class="fa-solid fa-pen"></i></button>
@@ -1438,6 +1671,8 @@ async function fetchUsers() {
         row.querySelector('.btn-view-act').addEventListener('click', () => alert(`User: ${u.name}\nEmail: ${u.email}\nRole: ${u.role}`));
         row.querySelector('.btn-edit-act').addEventListener('click', () => populateEditUser(u.id));
         row.querySelector('.btn-delete-act').addEventListener('click', () => deleteDoc('users', u.id));
+        row.querySelector('.status-toggle').addEventListener('change', (e) => toggleUserStatus(u, e.target.checked, e.target));
+        if (!isActiveStatus(u.status)) row.style.opacity = '0.6';
         t.appendChild(row);
     });
 }
@@ -1679,11 +1914,141 @@ function viewEnquiry(id) {
         <div style="background:#f8fbf9; border:1px solid #dbe8e0; border-radius:8px; padding:12px; white-space:pre-wrap;">${esc(m.message)}</div>`);
 }
 
+// ====================================================
+// 10. DASHBOARD OVERVIEW + USER ACTIVATION
+// ====================================================
+const PERMS = {
+    products: ['System Administrator', 'Manager - Both', 'Only Manage Product'],
+    jobs: ['System Administrator', 'Manager - Both', 'Only Manage Career'],
+    users: ['System Administrator'],
+    orders: ['System Administrator', 'Manager - Both', 'Only Manage Product'],
+    messages: ['System Administrator', 'Manager - Both']
+};
+function can(k) { return PERMS[k].indexOf(currentRole) !== -1; }
+
+async function toggleUserStatus(u, makeActive, checkbox) {
+    if (!makeActive) {
+        if (currentUserEmail && u.email && u.email.toLowerCase() === currentUserEmail.toLowerCase()) {
+            alert('You cannot deactivate your own account.');
+            checkbox.checked = true;
+            return;
+        }
+        if (u.role === 'System Administrator') {
+            const others = currentUsers.filter(x => x.id !== u.id && x.role === 'System Administrator' && isActiveStatus(x.status));
+            if (others.length === 0) {
+                alert('At least one active System Administrator is required.');
+                checkbox.checked = true;
+                return;
+            }
+        }
+        if (!confirm('Deactivate ' + u.name + '?\nThey will not be able to open the dashboard until you activate them again.')) {
+            checkbox.checked = true;
+            return;
+        }
+    }
+    const { error } = await sb.from('users').update({ status: makeActive ? 'Active' : 'Inactive' }).eq('id', u.id);
+    if (error) alert('Could not update the user: ' + error.message);
+    fetchUsers();
+}
+
+function goToNew() {
+    const newOrders = can('orders') ? currentOrders.filter(o => o.status === 'New').length : 0;
+    switchAdminTab(newOrders > 0 ? 'manage-order' : (can('messages') ? 'manage-msg' : 'dashboard'));
+}
+
+function renderOverview() {
+    const cardsBox = document.getElementById('ovCards');
+    if (!cardsBox) return;
+    const name = ((document.getElementById('adminNameDisplay') || {}).textContent || '').replace(/\s*\(Admin\)/, '').trim();
+    const hr = new Date().getHours();
+    const g = document.getElementById('ovGreeting');
+    if (g) g.textContent = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (name && name !== 'Loading...' ? ', ' + name.split(' ')[0] : '');
+    const d = document.getElementById('ovDate');
+    if (d) d.textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+    const newOrders = currentOrders.filter(o => o.status === 'New').length;
+    const newMsgs = currentEnquiries.filter(m => m.status === 'New').length;
+    const cards = [];
+    if (can('products')) cards.push({ ic: 'fa-boxes-stacked', c: '#1b8a4f,#056664', n: currentProducts.filter(p => isActiveStatus(p.status)).length, l: 'Active products', s: currentProducts.length + ' in total', tab: 'manage-prod' });
+    if (can('jobs')) cards.push({ ic: 'fa-briefcase', c: '#8b5cf6,#6d28d9', n: currentJobs.filter(j => isActiveStatus(j.status)).length, l: 'Open positions', s: currentJobs.length + ' in total', tab: 'manage-car' });
+    if (can('users')) cards.push({ ic: 'fa-users-gear', c: '#0ea5e9,#0369a1', n: currentUsers.filter(u => isActiveStatus(u.status)).length, l: 'Active users', s: currentUsers.length + ' in total', tab: 'manage-user' });
+    if (can('orders')) cards.push({ ic: 'fa-cart-shopping', c: '#f59e0b,#ea580c', n: newOrders, l: 'New orders', s: currentOrders.length + ' in total', tab: 'manage-order' });
+    if (can('messages')) cards.push({ ic: 'fa-inbox', c: '#ec4899,#be185d', n: newMsgs, l: 'New messages', s: currentEnquiries.length + ' in total', tab: 'manage-msg' });
+    cardsBox.innerHTML = cards.map(c => `<div class="ov-card" onclick="switchAdminTab('${c.tab}')"><div class="ov-ic" style="background:linear-gradient(135deg,${c.c})"><i class="fa-solid ${c.ic}"></i></div><div><b>${c.n}</b><span>${c.l}</span><small>${c.s}</small></div></div>`).join('');
+
+    // bell in the top bar
+    const bell = (can('orders') ? newOrders : 0) + (can('messages') ? newMsgs : 0);
+    const bb = document.getElementById('bellBadge');
+    if (bb) { bb.textContent = bell; bb.style.display = bell > 0 ? 'inline-block' : 'none'; }
+
+    const panel = (id, show) => { const el = document.getElementById(id); if (el) el.style.display = show ? '' : 'none'; };
+    panel('ovPanelOrders', can('orders'));
+    panel('ovPanelMsgs', can('messages'));
+    panel('ovPanelBars', can('orders'));
+    panel('ovPanelCats', can('products'));
+
+    const money = o => Number(o.total) > 0 ? fmtMoney(o.total) : 'Quote';
+    const ordersEl = document.getElementById('ovOrders');
+    if (ordersEl) ordersEl.innerHTML = currentOrders.length ? currentOrders.slice(0, 5).map(o =>
+        `<div class="ov-row"><div><strong>${esc(o.order_no)}</strong><small>${esc(o.customer_name)} &middot; ${fmtDate(o.created_at)}</small></div><div style="text-align:right;"><strong>${money(o)}</strong><br><span class="status-badge ${o.status === 'New' ? 'status-inactive' : 'status-active'}">${esc(o.status || 'New')}</span></div></div>`).join('') : '<div class="ov-empty">No orders yet.</div>';
+    const msgsEl = document.getElementById('ovMsgs');
+    if (msgsEl) msgsEl.innerHTML = currentEnquiries.length ? currentEnquiries.slice(0, 5).map(m =>
+        `<div class="ov-row"><div><strong>${esc(m.name)}</strong><small>${esc(String(m.message || '').slice(0, 60))}${String(m.message || '').length > 60 ? '...' : ''}</small></div><span class="status-badge ${m.status === 'New' ? 'status-inactive' : 'status-active'}">${esc(m.status || 'New')}</span></div>`).join('') : '<div class="ov-empty">No messages yet.</div>';
+
+    const bars = (items) => {
+        const max = Math.max(1, ...items.map(i => i[1]));
+        return items.map(i => `<div class="ov-bar"><label>${esc(i[0])}</label><i style="width:${Math.round(i[1] / max * 100)}%"></i><em>${i[1]}</em></div>`).join('') || '<div class="ov-empty">No data yet.</div>';
+    };
+    const barsEl = document.getElementById('ovBars');
+    if (barsEl) barsEl.innerHTML = bars(ORDER_STATUSES.map(s => [s, currentOrders.filter(o => (o.status || 'New') === s).length]));
+    const catsEl = document.getElementById('ovCats');
+    if (catsEl) {
+        const map = {};
+        currentProducts.forEach(p => { const k = p.category || 'Other'; map[k] = (map[k] || 0) + 1; });
+        catsEl.innerHTML = bars(Object.keys(map).map(k => [k, map[k]]));
+    }
+}
+
+// the lists refresh the overview whenever they reload
+['fetchProducts', 'fetchJobs', 'fetchUsers', 'fetchOrders', 'fetchEnquiries'].forEach(function (name) {
+    const original = window[name];
+    if (typeof original !== 'function') return;
+    window[name] = async function () {
+        const r = await original.apply(this, arguments);
+        try { renderOverview(); } catch (e) { /* ignore */ }
+        return r;
+    };
+});
+
 function initPortal() {
     // each step on its own, so one failing step can never leave the captcha stuck on "Loading..."
     [loadDefaultAdminTheme, generateCaptcha, renderImageManager].forEach(function (fn) {
         try { fn(); } catch (e) { console.error(fn.name + ' failed:', e); }
     });
+    // Enter key submits the forms
+    [['loginId', handleLogin], ['loginPass', handleLogin], ['captchaAnswer', handleLogin], ['resetEmail', sendResetLink], ['newPass2', submitNewPassword]].forEach(function (p) {
+        const el = document.getElementById(p[0]);
+        if (el) el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') p[1](); });
+    });
+    const np = document.getElementById('newPass');
+    if (np) np.addEventListener('input', updatePwMeter);
+
+    if (RECOVERY_LINK) {
+        // opened from the "reset password" e-mail: wait for Supabase to confirm the link
+        const lm = document.getElementById('loginModal');
+        if (lm) lm.style.display = 'none';
+        setTimeout(function () {
+            const npm = document.getElementById('newPassModal');
+            if (recoveryMode && npm && npm.style.display !== 'flex') {
+                recoveryMode = false;
+                openForgotModal();
+                showAlert('resetMessage', 'This reset link could not be verified. Please request a new one.', 'bad');
+            }
+        }, 6000);
+    } else if (LINK_ERROR) {
+        openForgotModal();
+        showAlert('resetMessage', /expired|invalid/i.test(LINK_ERROR) ? 'This reset link is invalid or has expired. Please request a new one.' : LINK_ERROR, 'bad');
+    }
     if (!sb) {
         const box = document.getElementById('loginError');
         if (box) {
