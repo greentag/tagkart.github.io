@@ -10,7 +10,12 @@ const LINK_ERROR = (function () {
     const m = /error_description=([^&]+)/.exec(window.location.hash + window.location.search);
     return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '';
 })();
-let recoveryMode = RECOVERY_LINK;   // true while the visitor is setting a new password (dashboard must stay closed)
+// New-style link (from the custom e-mail template):  admin/?token_hash=...&type=recovery
+// It is verified only after the person presses a button, so mail scanners that open links cannot use up the one-time token.
+const _q = new URLSearchParams(window.location.search);
+const TOKEN_HASH = _q.get('token_hash') || '';
+const TOKEN_LINK = !!TOKEN_HASH && _q.get('type') === 'recovery';
+let recoveryMode = RECOVERY_LINK || TOKEN_LINK;   // true while the visitor is setting a new password (dashboard must stay closed)
 let loginNote = '';                 // message for the login box after a forced sign-out
 let currentUserEmail = '';
 let currentRole = '';
@@ -390,9 +395,30 @@ async function sendResetLink() {
     }, 1000);
 }
 
+// ---------- reset link opened from the custom e-mail: confirm it, then ask for the new password ----------
+async function verifyResetLink() {
+    const btn = document.getElementById('btnVerify');
+    if (!sb) return showAlert('verifyMessage', 'Could not load the Supabase library. Check your connection and refresh.', 'bad');
+    setBusy(btn, true, 'Verifying...');
+    const { data, error } = await sb.auth.verifyOtp({ token_hash: TOKEN_HASH, type: 'recovery' });
+    setBusy(btn, false);
+    try { window.history.replaceState(null, '', window.location.pathname); } catch (e) { /* ignore */ }
+    if (error || !(data && data.session)) {
+        recoveryMode = false;
+        showAlert('verifyMessage', 'This reset link is invalid, already used or has expired. Please request a new one.', 'bad');
+        const again = document.getElementById('btnVerifyAgain');
+        if (again) again.style.display = 'block';
+        btn.style.display = 'none';
+        return;
+    }
+    recoveryMode = true;
+    document.getElementById('verifyLinkModal').style.display = 'none';
+    showNewPasswordModal();
+}
+
 // ---------- set a new password (opened from the e-mail link) ----------
 function showNewPasswordModal() {
-    ['loginModal', 'forgotPassModal'].forEach(function (id) { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+    ['loginModal', 'forgotPassModal', 'verifyLinkModal'].forEach(function (id) { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
     const adminPortal = document.getElementById('adminPortal');
     if (adminPortal) adminPortal.style.display = 'none';
     const m = document.getElementById('newPassModal');
@@ -1308,7 +1334,13 @@ function initPortal() {
     const np = document.getElementById('newPass');
     if (np) np.addEventListener('input', updatePwMeter);
 
-    if (RECOVERY_LINK) {
+    if (TOKEN_LINK) {
+        // custom e-mail link: show the "confirm" screen and wait for the button
+        const lm0 = document.getElementById('loginModal');
+        if (lm0) lm0.style.display = 'none';
+        const vm = document.getElementById('verifyLinkModal');
+        if (vm) vm.style.display = 'flex';
+    } else if (RECOVERY_LINK) {
         // opened from the "reset password" e-mail: wait for Supabase to confirm the link
         const lm = document.getElementById('loginModal');
         if (lm) lm.style.display = 'none';
