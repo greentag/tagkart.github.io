@@ -229,6 +229,11 @@
     @keyframes hxRip{to{transform:scale(2.6);opacity:0}}
     a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--primary-color,#1b8a4f);outline-offset:2px}
 
+    /* ---- Sea: translucent animated water behind Core Offerings ---- */
+    .hx-sea{background:linear-gradient(180deg,#16a6bb 0%,#0f6c88 14%,#0a4a66 50%,#052a3d 100%)}
+    .hx-sea .water-waves-container{display:none}
+    .hx-sea-cv{position:absolute;left:0;top:-80px;width:100%;z-index:2;pointer-events:none}
+
     /* ---- Core Offerings carousel (improved) ---- */
     .hx-co h2{background:linear-gradient(90deg,#ffffff,#a3f3c4,#00f2fe,#ffffff);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:hxGrad 7s linear infinite}
     .hx-co h2:after{content:"";display:block;width:70px;height:4px;border-radius:4px;background:linear-gradient(90deg,#00f2fe,#a3f3c4);margin:12px auto 0}
@@ -397,6 +402,7 @@
         var heroNew = home.querySelector('.hx-hero');
         if (heroNew && core) home.insertBefore(core, heroNew.nextSibling);   // Core Offerings now sits directly under the hero
         enhanceCore(core);
+        seaEffect(core);
 
         // 3. Scroll reveal + counters
         function count(el) {
@@ -528,6 +534,206 @@
         pop.innerHTML = '<h5>' + (kind === 'products' ? 'Latest products' : 'Open positions') + '</h5>' + rows +
             '<span class="more" onclick="event.stopPropagation();selectTab(\'' + (kind === 'products' ? 'product' : 'career') + '\')">Open page <i class="fa-solid fa-arrow-right"></i></span>';
         annotate(pop);
+    }
+
+    // ---------- Sea: see-through animated water, a sailing boat, and waves that rise when the mouse moves ----------
+    function seaEffect(core) {
+        if (!core || core.__sea) return;
+        var cv = document.createElement('canvas');
+        var ctx = cv.getContext && cv.getContext('2d');
+        if (!ctx) return;
+        core.__sea = true;
+        core.classList.add('hx-sea');
+        cv.className = 'hx-sea-cv';
+        core.insertBefore(cv, core.firstChild);
+
+        var TOP = 80, Y0 = TOP + 10;                 // the canvas rises 80px above the section so the waves overlap the hero
+        var W = 0, H = 0, N = 0, hgt, vel, tmpL, tmpR;
+        var ripples = [], drops = [], bubbles = [];
+        var onScreen = true, running = false, last = 0, tAcc = 0, lastImpulse = 0, frameMs = 0, slowAvg = 16, lite = false;
+        var mouse = { x: 0, y: 0, ok: false };
+        var boat = { x: 0, ang: 0, kick: 0 }, far = { x: 0 };
+        var LAYERS = [
+            { amp: 9,  len: 95,  sp: 0.9, ph: 0,   off: -5, hf: 0.35, light: [150, 235, 240, 0.30], dark: [40, 150, 150, 0.26] },
+            { amp: 12, len: 130, sp: 0.7, ph: 1.7, off: 0,  hf: 0.75, light: [60, 190, 215, 0.36],  dark: [20, 110, 120, 0.32] },
+            { amp: 10, len: 80,  sp: 1.1, ph: 3.1, off: 8,  hf: 1.0,  light: [14, 110, 150, 0.52],  dark: [8, 70, 80, 0.50] }
+        ];
+
+        function newBubble(init) {
+            return { x: Math.random() * (W || 800), y: init ? Y0 + 40 + Math.random() * Math.max(60, H - Y0 - 40) : H + 10,
+                r: 1.5 + Math.random() * 3.5, sp: 0.2 + Math.random() * 0.5, ph: Math.random() * 6.28 };
+        }
+        function resize() {
+            var r = core.getBoundingClientRect();
+            var w = Math.max(320, Math.round(r.width)), h = Math.round(r.height) + TOP;
+            if (w === W && h === H) return;
+            W = w; H = h;
+            var dpr = Math.min(window.devicePixelRatio || 1, 1.6);
+            cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+            cv.style.height = H + 'px';
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            N = Math.ceil(W / 7) + 1;
+            hgt = new Float32Array(N); vel = new Float32Array(N); tmpL = new Float32Array(N); tmpR = new Float32Array(N);
+            if (!bubbles.length) for (var i = 0; i < 28; i++) bubbles.push(newBubble(true));
+            if (!boat.x) boat.x = W * 0.28;
+            if (!far.x) far.x = W * 0.78;
+            if (!running) frame(0, true);            // one still picture (also used when the visitor prefers reduced motion)
+        }
+
+        // height of the water surface: gentle sine waves + the "touched" part that the mouse stirs up
+        function hAt(x) {
+            var f = x / W * (N - 1), i = Math.max(0, Math.min(N - 2, Math.floor(f))), u = f - i;
+            return hgt[i] * (1 - u) + hgt[i + 1] * u;
+        }
+        function surf(x, L) {
+            return Y0 + L.off + L.amp * Math.sin(x / L.len + tAcc * L.sp + L.ph) + L.amp * 0.45 * Math.sin(x / (L.len * 0.43) - tAcc * L.sp * 1.35) + hAt(x) * L.hf;
+        }
+        // spring model of the surface: a push travels sideways as a wave and slowly dies out
+        function stepWater() {
+            var i, p, T = 0.02, D = 0.018, S = 0.22;
+            for (i = 0; i < N; i++) { vel[i] += -T * hgt[i] - D * vel[i]; hgt[i] += vel[i]; }
+            for (p = 0; p < 3; p++) {
+                for (i = 0; i < N; i++) { tmpL[i] = i > 0 ? S * (hgt[i] - hgt[i - 1]) : 0; tmpR[i] = i < N - 1 ? S * (hgt[i] - hgt[i + 1]) : 0; }
+                for (i = 0; i < N; i++) {
+                    if (i > 0) { vel[i - 1] += tmpL[i]; hgt[i - 1] += tmpL[i]; }
+                    if (i < N - 1) { vel[i + 1] += tmpR[i]; hgt[i + 1] += tmpR[i]; }
+                }
+            }
+            for (i = 0; i < N; i++) { if (hgt[i] > 46) hgt[i] = 46; else if (hgt[i] < -46) hgt[i] = -46; }
+        }
+        function impulse(x, s) {
+            var c = Math.round(x / W * (N - 1)), j, k;
+            for (j = -3; j <= 3; j++) { k = c + j; if (k >= 0 && k < N) vel[k] -= s * (1 - Math.abs(j) / 4); }   // negative = the water rises
+        }
+
+        function onMove(ev) {
+            var r = core.getBoundingClientRect();
+            var x = ev.clientX - r.left, y = ev.clientY - r.top + TOP, now = performance.now();
+            var dist = mouse.ok ? Math.sqrt((x - mouse.x) * (x - mouse.x) + (y - mouse.y) * (y - mouse.y)) : 0;
+            mouse.x = x; mouse.y = y; mouse.ok = true;
+            if (dist < 2) return;
+            if (now - lastImpulse > 35) {
+                lastImpulse = now;
+                var depth = Math.max(0.35, 1 - (y - Y0) / (H * 0.95));
+                var s = Math.min(2.4, dist * 0.07) * depth;
+                impulse(x, s);
+                if (s > 1.3 && drops.length < 36) for (var d = 0; d < 2; d++) drops.push({ x: x + (Math.random() - 0.5) * 20, y: surf(x, LAYERS[2]), vx: (Math.random() - 0.5) * 2.2, vy: -(2.2 + Math.random() * 2.6) });
+                if (Math.abs(x - boat.x) < 140) boat.kick = Math.min(1.6, boat.kick + s * 0.35);
+            }
+            if (now - (onMove.lr || 0) > 70) {
+                onMove.lr = now;
+                ripples.push({ x: x, y: y, r: 3, a: 0.6 });
+                if (ripples.length > 28) ripples.shift();
+            }
+        }
+
+        function drawBoat(x, y, ang, s, alpha) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(x, y); ctx.rotate(ang); ctx.scale(s, s);
+            ctx.fillStyle = '#6b4423'; ctx.fillRect(-2, -80, 4, 78);                                   // mast
+            var sg = ctx.createLinearGradient(0, -78, 40, -10); sg.addColorStop(0, '#ffffff'); sg.addColorStop(1, '#cfeaf7');
+            ctx.fillStyle = sg; ctx.beginPath(); ctx.moveTo(5, -76); ctx.quadraticCurveTo(44, -42, 40, -10); ctx.lineTo(5, -10); ctx.closePath(); ctx.fill();   // main sail
+            ctx.fillStyle = 'rgba(255,255,255,.93)'; ctx.beginPath(); ctx.moveTo(-5, -70); ctx.lineTo(-5, -10); ctx.quadraticCurveTo(-30, -13, -42, -8); ctx.closePath(); ctx.fill();   // front sail
+            ctx.fillStyle = '#e34f26'; ctx.beginPath(); ctx.moveTo(2, -80); ctx.lineTo(20, -75); ctx.lineTo(2, -70); ctx.closePath(); ctx.fill();   // flag
+            var hg = ctx.createLinearGradient(0, -8, 0, 22); hg.addColorStop(0, '#fdfdfd'); hg.addColorStop(1, '#b9c6d3');
+            ctx.fillStyle = hg; ctx.beginPath(); ctx.moveTo(-50, -8); ctx.quadraticCurveTo(-44, 16, -20, 22); ctx.lineTo(32, 22); ctx.quadraticCurveTo(50, 14, 58, -10); ctx.closePath(); ctx.fill();   // hull
+            ctx.fillStyle = '#1b8a4f'; ctx.beginPath(); ctx.moveTo(-48, -2); ctx.lineTo(57, -4); ctx.lineTo(55, 3); ctx.lineTo(-45, 6); ctx.closePath(); ctx.fill();   // stripe
+            ctx.restore();
+        }
+
+        function layerPath(L) {
+            ctx.beginPath(); ctx.moveTo(0, H);
+            for (var x = 0; x <= W; x += 6) ctx.lineTo(x, surf(x, L));
+            ctx.lineTo(W, H); ctx.closePath();
+        }
+        function fillLayer(L, dark) {
+            var c = dark ? L.dark : L.light, g = ctx.createLinearGradient(0, Y0 - 30, 0, H);
+            g.addColorStop(0, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + c[3] + ')');
+            g.addColorStop(1, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (c[3] * 0.4) + ')');
+            layerPath(L); ctx.fillStyle = g; ctx.fill();
+        }
+        function crest(L, color, width, glow) {
+            ctx.beginPath();
+            for (var x = 0; x <= W; x += 6) { if (x === 0) ctx.moveTo(x, surf(x, L)); else ctx.lineTo(x, surf(x, L)); }
+            ctx.lineWidth = width; ctx.strokeStyle = color;
+            ctx.stroke();
+            if (glow) { ctx.lineWidth = width * 3.2; ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.stroke(); }   // soft glow (cheaper than shadowBlur)
+        }
+
+        function frame(ts, once) {
+            var t0 = performance.now(), dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016, i, k;
+            last = ts; tAcc += dt;
+            if (!once) { slowAvg = slowAvg * 0.95 + dt * 1000 * 0.05; if (tAcc > 3 && slowAvg > 45) lite = true; }
+            var dark = document.body.classList.contains('dark-mode');
+            if (!once) stepWater();
+            ctx.clearRect(0, 0, W, H);
+
+            fillLayer(LAYERS[0], dark);                                     // far water
+            far.x -= 9 * dt; if (far.x < -80) far.x = W + 80;               // small boat far away
+            drawBoat(far.x, surf(far.x, LAYERS[0]) - 6, (surf(far.x + 20, LAYERS[0]) - surf(far.x - 20, LAYERS[0])) / 40, 0.4, 0.55);
+
+            ctx.globalCompositeOperation = 'lighter';                       // sunlight rays under the water
+            for (i = 0; i < (lite ? 0 : 6); i++) {
+                var bx = (i + 0.5) / 6 * W + Math.sin(tAcc * 0.25 + i * 1.7) * 60, wt = 26 + 10 * Math.sin(tAcc * 0.6 + i), sk = 140 + 40 * Math.sin(tAcc * 0.2 + i);
+                var rg = ctx.createLinearGradient(0, Y0, 0, H);
+                rg.addColorStop(0, 'rgba(190,255,255,' + (dark ? 0.07 : 0.16) + ')'); rg.addColorStop(1, 'rgba(190,255,255,0)');
+                ctx.fillStyle = rg; ctx.beginPath(); ctx.moveTo(bx - wt, Y0); ctx.lineTo(bx + wt, Y0); ctx.lineTo(bx + wt + sk + 60, H); ctx.lineTo(bx - wt + sk - 20, H); ctx.closePath(); ctx.fill();
+            }
+            ctx.globalCompositeOperation = 'source-over';
+
+            fillLayer(LAYERS[1], dark);                                     // middle water
+            crest(LAYERS[1], 'rgba(255,255,255,0.35)', 1.2, false);
+
+            boat.x += 26 * dt; if (boat.x > W + 120) boat.x = -120;         // the boat rides the middle wave
+            var by = surf(boat.x, LAYERS[1]), yl = surf(boat.x - 34, LAYERS[1]), yr = surf(boat.x + 34, LAYERS[1]);
+            var target = Math.atan2(yr - yl, 68) + Math.sin(tAcc * 3.2) * 0.05 * boat.kick;
+            boat.ang += (target - boat.ang) * 0.1; boat.kick *= 0.985;
+            drawBoat(boat.x, by - 10, boat.ang, 1, 1);   // hull dips into the water
+
+            fillLayer(LAYERS[2], dark);                                     // front water hides the lower part of the boat
+            crest(LAYERS[2], 'rgba(255,255,255,0.75)', 2, true);
+
+            for (i = ripples.length - 1; i >= 0; i--) {                     // rings that spread from the mouse
+                var rp = ripples[i];
+                ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.38, 0, 0, 6.2832);
+                ctx.strokeStyle = 'rgba(255,255,255,' + rp.a + ')'; ctx.lineWidth = 1.6; ctx.stroke();
+                rp.r += 1.9; rp.a *= 0.962;
+                if (rp.a < 0.03) ripples.splice(i, 1);
+            }
+            for (i = drops.length - 1; i >= 0; i--) {                       // splash droplets
+                var dp = drops[i];
+                dp.vy += 0.18; dp.x += dp.vx; dp.y += dp.vy;
+                if (dp.y > surf(dp.x, LAYERS[2]) + 2) { drops.splice(i, 1); continue; }
+                ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(dp.x, dp.y, 2, 0, 6.2832); ctx.fill();
+            }
+            for (i = 0; i < bubbles.length; i++) {                          // bubbles rising
+                var b = bubbles[i];
+                b.y -= b.sp; b.x += Math.sin(tAcc * 1.3 + b.ph) * 0.25;
+                if (b.y < Y0 + 8) { bubbles[i] = newBubble(false); continue; }
+                ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.2832);
+                ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.stroke();
+            }
+            for (k = 0; k < 14; k++) {                                      // sun glints on the surface
+                var gx = (k * 97 + 40) % W, ga = Math.max(0, Math.sin(tAcc * 2 + k * 1.7)) * 0.85;
+                if (ga < 0.05) continue;
+                ctx.fillStyle = 'rgba(255,255,255,' + ga + ')'; ctx.beginPath(); ctx.arc(gx, surf(gx, LAYERS[2]) - 2, 1.6, 0, 6.2832); ctx.fill();
+            }
+            frameMs = frameMs * 0.9 + (performance.now() - t0) * 0.1;
+        }
+
+        function loop(ts) { if (!running) return; frame(ts); requestAnimationFrame(loop); }
+        function start() { if (running || reduced || !onScreen || document.hidden) return; running = true; last = 0; requestAnimationFrame(loop); }
+        function stop() { running = false; }
+
+        if (!reduced) core.addEventListener('pointermove', onMove);
+        if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { onScreen = es[0].isIntersecting; if (onScreen) start(); else stop(); }, { rootMargin: '120px' }).observe(core);
+        document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
+        window.addEventListener('resize', resize);
+        if (window.ResizeObserver) new ResizeObserver(resize).observe(core);
+        core.__seaDebug = function () { var m = 0, i; for (i = 0; i < N; i++) m = Math.max(m, Math.abs(hgt[i])); return { maxH: +m.toFixed(2), ripples: ripples.length, drops: drops.length, boatX: Math.round(boat.x), running: running, lite: lite, W: W, H: H, frameMs: +frameMs.toFixed(2) }; };
+        resize();
+        start();
     }
 
     // ---------- Core Offerings (3D carousel): arrows, dots, info panel, glow on the front card ----------
