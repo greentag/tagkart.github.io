@@ -148,6 +148,9 @@
     @media(max-width:600px){.hx-sec{padding:50px 5%}.hx-services{grid-template-columns:1fr}.hx-stat b{font-size:28px}}
     @media(prefers-reduced-motion:reduce){.hx-reveal{opacity:1;transform:none;transition:none}.hx-blob,.hx-bar,.hx-line,.hx-float,.hx-track,.hx-banner .c{animation:none}.hx-line{stroke-dashoffset:0}}
 
+    /* falling leaves removed */
+    .leaf-container,.leaf{display:none!important}
+
     /* ---- NEW HERO: clean layout + clickable orbit objects ---- */
     #homePage.hx-newhero>.hero{display:none}
     .hx-hero{position:relative;min-height:calc(100vh - 76px);display:flex;align-items:center;padding:36px 6% 80px;overflow:hidden;background:var(--hx-bg);color:var(--hx-text);font-family:'Poppins',sans-serif;box-sizing:border-box}
@@ -304,6 +307,7 @@
     var st = document.createElement('style');
     st.textContent = css;
     document.head.appendChild(st);
+    Array.prototype.forEach.call(document.querySelectorAll('.leaf-container'), function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
 
     var services = [
         ['fa-brands fa-salesforce', 'Salesforce CRM', 'Implementation, customization, automation, user support and process improvement.', 'serv-crm'],
