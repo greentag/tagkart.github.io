@@ -14,28 +14,28 @@
     <div class="bg-white w-full max-w-md rounded-2xl shadow-lg p-8 border border-slate-200">
       <div class="text-center mb-6">
         <h1 class="text-2xl font-bold text-blue-700">Dhami Group CRM</h1>
-        <p class="text-sm text-slate-500 mt-1">Sales, Service & Asset Management</p>
+        <p class="text-sm text-slate-500 mt-1">Sales, Service &amp; Asset Management</p>
       </div>
 
       <form id="auth-form" class="space-y-4">
         <div id="signup-name-wrap" class="hidden">
-          <label class="block text-sm font-medium mb-1">Full Name</label>
-          <input type="text" id="auth-name" placeholder="Apna naam likhein" class="w-full border rounded-lg px-3 py-2 text-sm">
+          <label for="auth-name" class="block text-sm font-medium mb-1">Full Name</label>
+          <input type="text" id="auth-name" placeholder="Enter full name" class="w-full border rounded-lg px-3 py-2 text-sm">
         </div>
         <div>
-          <label class="block text-sm font-medium mb-1">Email</label>
+          <label for="auth-email" class="block text-sm font-medium mb-1">Email</label>
           <input type="email" id="auth-email" required placeholder="name@dhamigroup.com" class="w-full border rounded-lg px-3 py-2 text-sm">
         </div>
         <div>
-          <label class="block text-sm font-medium mb-1">Password</label>
+          <label for="auth-password" class="block text-sm font-medium mb-1">Password</label>
           <input type="password" id="auth-password" required minlength="6" placeholder="••••••••" class="w-full border rounded-lg px-3 py-2 text-sm">
         </div>
-        <button type="submit" id="auth-btn" class="w-full bg-blue-600 text-white py-2.5 rounded-lg font-semibold hover:bg-blue-700">Login</button>
+        <button type="submit" id="auth-btn" class="w-full bg-blue-600 text-white py-2.5 rounded-lg font-semibold hover:bg-blue-700">Sign In</button>
       </form>
 
       <p id="auth-msg" class="text-xs text-center mt-3 text-red-600"></p>
       <div class="text-center mt-4 pt-4 border-t text-sm">
-        <button id="toggle-auth" class="text-blue-600 hover:underline">Naya account banana hai? Sign Up karein</button>
+        <button type="button" id="toggle-auth" class="text-blue-600 hover:underline">Need an account? Sign up</button>
       </div>
     </div>
   </div>
@@ -48,27 +48,27 @@
         <span class="text-xs bg-slate-700 px-2 py-0.5 rounded">CRM</span>
       </div>
       <div class="flex items-center gap-4">
-        <button id="setup-gear-btn" onclick="loadAdminSetup()" class="hidden text-sm bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700">
-          ⚙️ Setup
+        <button type="button" id="setup-gear-btn" onclick="loadAdminSetup()" class="hidden text-sm bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700">
+          Setup
         </button>
         <span id="user-badge" class="text-xs text-slate-300"></span>
-        <button onclick="logout()" class="text-xs bg-red-600 hover:bg-red-700 px-3 py-1.5 rounded-lg">Logout</button>
+        <button type="button" onclick="logout()" class="text-xs bg-red-600 hover:bg-red-700 px-3 py-1.5 rounded-lg">Sign Out</button>
       </div>
     </header>
 
     <div class="flex flex-1">
       <aside class="w-56 bg-white border-r border-slate-200 p-4 space-y-1">
-        <button onclick="loadDashboard()" class="w-full text-left px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-50 text-slate-700">📊 Dashboard</button>
+        <button type="button" onclick="loadDashboard()" class="w-full text-left px-3 py-2 rounded-lg text-sm font-medium hover:bg-blue-50 text-slate-700">Dashboard</button>
         <div class="pt-3 pb-1 px-3 text-xs font-semibold text-slate-400 uppercase">Sales Cloud</div>
-        <button onclick="loadPlaceholder('Leads')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">🎯 Leads</button>
-        <button onclick="loadPlaceholder('Accounts')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">🏢 Accounts</button>
-        <button onclick="loadPlaceholder('Contacts')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">👥 Contacts</button>
-        <button onclick="loadPlaceholder('Opportunities')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">💰 Opportunities</button>
-        <button onclick="loadPlaceholder('Quotes')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">📄 Quotes</button>
-        <div class="pt-3 pb-1 px-3 text-xs font-semibold text-slate-400 uppercase">Service & Assets</div>
-        <button onclick="loadPlaceholder('Assets')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">⚙️ Assets</button>
-        <button onclick="loadPlaceholder('Cases')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">🛠️ Cases</button>
-        <button onclick="loadPlaceholder('Approvals')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">✅ Approvals</button>
+        <button type="button" onclick="loadPlaceholder('Leads')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">Leads</button>
+        <button type="button" onclick="loadPlaceholder('Accounts')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">Accounts</button>
+        <button type="button" onclick="loadPlaceholder('Contacts')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">Contacts</button>
+        <button type="button" onclick="loadPlaceholder('Opportunities')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">Opportunities</button>
+        <button type="button" onclick="loadPlaceholder('Quotes')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">Quotes</button>
+        <div class="pt-3 pb-1 px-3 text-xs font-semibold text-slate-400 uppercase">Service &amp; Assets</div>
+        <button type="button" onclick="loadPlaceholder('Assets')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">Assets</button>
+        <button type="button" onclick="loadPlaceholder('Cases')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">Cases</button>
+        <button type="button" onclick="loadPlaceholder('Approvals')" class="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-blue-50">Approvals</button>
       </aside>
 
       <main id="main-content" class="flex-1 p-6 overflow-y-auto"></main>
@@ -80,7 +80,7 @@
     <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl">
       <div class="flex justify-between items-center mb-4">
         <h3 id="modal-title" class="text-lg font-bold text-slate-800"></h3>
-        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+        <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
       </div>
       <div id="modal-body"></div>
     </div>
@@ -91,45 +91,72 @@
   <script>
     let isSignup = false;
 
+    function setAuthMessage(text, isError = true) {
+      const msg = document.getElementById('auth-msg');
+      msg.className = `text-xs text-center mt-3 ${isError ? 'text-red-600' : 'text-emerald-600'}`;
+      msg.textContent = text;
+    }
+
     document.getElementById('toggle-auth').onclick = () => {
       isSignup = !isSignup;
       document.getElementById('signup-name-wrap').classList.toggle('hidden', !isSignup);
-      document.getElementById('auth-btn').innerText = isSignup ? 'Create Account' : 'Login';
-      document.getElementById('toggle-auth').innerText = isSignup ? 'Pehle se account hai? Login karein' : 'Naya account banana hai? Sign Up karein';
-      document.getElementById('auth-msg').innerText = '';
+      document.getElementById('auth-btn').textContent = isSignup ? 'Create Account' : 'Sign In';
+      document.getElementById('toggle-auth').textContent = isSignup
+        ? 'Already have an account? Sign in'
+        : 'Need an account? Sign up';
+      setAuthMessage('');
     };
 
     document.getElementById('auth-form').onsubmit = async (e) => {
       e.preventDefault();
+      if (!window.sb) {
+        setAuthMessage('Supabase client is not configured.');
+        return;
+      }
+
       const email = document.getElementById('auth-email').value.trim();
       const password = document.getElementById('auth-password').value;
       const fullName = document.getElementById('auth-name').value.trim();
-      const msg = document.getElementById('auth-msg');
-      msg.innerText = 'Please wait...';
+      setAuthMessage('Please wait...', false);
 
       if (isSignup) {
-        const { error } = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
-        if (error) { msg.innerText = error.message; return; }
-        msg.className = 'text-xs text-center mt-3 text-emerald-600';
-        msg.innerText = 'Account ban gaya! Email confirm karein (ya agar confirmation off hai toh seedha Login karein).';
+        const { error } = await window.sb.auth.signUp({
+          email,
+          password,
+          options: { data: { full_name: fullName } }
+        });
+        if (error) {
+          setAuthMessage(error.message, true);
+          return;
+        }
+        setAuthMessage('Account created. Confirm your email or sign in if confirmation is disabled.', false);
       } else {
-        const { error } = await sb.auth.signInWithPassword({ email, password });
-        if (error) { msg.innerText = error.message; return; }
-        initApp();
+        const { error } = await window.sb.auth.signInWithPassword({ email, password });
+        if (error) {
+          setAuthMessage(error.message, true);
+          return;
+        }
+        await initApp();
       }
     };
 
     async function initApp() {
-      const { data: { session } } = await sb.auth.getSession();
-      if (!session) return;
+      if (!window.sb) return;
+      const { data: { session }, error: sessionError } = await window.sb.auth.getSession();
+      if (sessionError || !session) return;
 
       window.currentUser = session.user;
-      const { data: profile } = await sb.from('users_profile').select('*').eq('id', session.user.id).single();
+      const { data: profile } = await window.sb
+        .from('users_profile')
+        .select('*')
+        .eq('id', session.user.id)
+        .single();
       window.currentProfile = profile;
 
       document.getElementById('auth-screen').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
-      document.getElementById('user-badge').innerText = `${profile?.full_name || session.user.email} (${profile?.role || 'User'})`;
+      document.getElementById('user-badge').textContent =
+        `${profile?.full_name || session.user.email} (${profile?.role || 'User'})`;
 
       if (profile?.role === 'Admin') {
         document.getElementById('setup-gear-btn').classList.remove('hidden');
@@ -140,11 +167,20 @@
     function loadDashboard() {
       document.getElementById('main-content').innerHTML = `
         <h2 class="text-2xl font-bold text-slate-800 mb-2">Welcome to Dhami Group CRM</h2>
-        <p class="text-slate-600 text-sm mb-6">Phase 1 live hai! Upar right side me <b>⚙️ Setup</b> par click karke aap Object Manager aur Users manage kar sakte hain.</p>
+        <p class="text-slate-600 text-sm mb-6">Phase 1 is live. Open <b>Setup</b> in the top bar to manage Object Manager and user roles.</p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="bg-white p-5 rounded-xl border shadow-sm"><div class="text-xs text-slate-500">Status</div><div class="text-xl font-bold text-emerald-600 mt-1">Connected to Supabase</div></div>
-          <div class="bg-white p-5 rounded-xl border shadow-sm"><div class="text-xs text-slate-500">Your Role</div><div class="text-xl font-bold text-blue-600 mt-1">${window.currentProfile?.role || '-'}</div></div>
-          <div class="bg-white p-5 rounded-xl border shadow-sm"><div class="text-xs text-slate-500">Next Phase</div><div class="text-xl font-bold text-slate-800 mt-1">Sales Cloud (Leads & Accounts)</div></div>
+          <div class="bg-white p-5 rounded-xl border shadow-sm">
+            <div class="text-xs text-slate-500">Status</div>
+            <div class="text-xl font-bold text-emerald-600 mt-1">Connected to Supabase</div>
+          </div>
+          <div class="bg-white p-5 rounded-xl border shadow-sm">
+            <div class="text-xs text-slate-500">Your Role</div>
+            <div class="text-xl font-bold text-blue-600 mt-1">${window.currentProfile?.role || '-'}</div>
+          </div>
+          <div class="bg-white p-5 rounded-xl border shadow-sm">
+            <div class="text-xs text-slate-500">Next Phase</div>
+            <div class="text-xl font-bold text-slate-800 mt-1">Sales Cloud (Leads &amp; Accounts)</div>
+          </div>
         </div>
       `;
     }
@@ -153,13 +189,21 @@
       document.getElementById('main-content').innerHTML = `
         <div class="bg-white p-8 rounded-xl border text-center">
           <h2 class="text-xl font-bold text-slate-800">${moduleName} Module</h2>
-          <p class="text-sm text-slate-500 mt-2">Yeh module Phase 2/3 me add hoga. Tab tak aap <b>⚙️ Setup → Object Manager</b> me iske custom fields bana sakte hain.</p>
+          <p class="text-sm text-slate-500 mt-2">This module will be added in the next phase. Use <b>Setup &rarr; Object Manager</b> to configure custom fields first.</p>
         </div>
       `;
     }
 
-    function closeModal() { document.getElementById('crm-modal').classList.add('hidden'); }
-    async function logout() { await sb.auth.signOut(); location.reload(); }
+    function closeModal() {
+      document.getElementById('crm-modal').classList.add('hidden');
+    }
+
+    async function logout() {
+      if (window.sb) {
+        await window.sb.auth.signOut();
+      }
+      location.reload();
+    }
 
     initApp();
   </script>
