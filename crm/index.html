@@ -139,6 +139,10 @@
 
       window.currentUser = session.user;
       window.currentProfile = profile;
+      await loadEffectivePermissions(session.user.id);
+
+    document.getElementById('auth-screen').classList.add('hidden');
+    document.getElementById('app-shell').classList.remove('hidden');
 
       document.getElementById('auth-screen').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
