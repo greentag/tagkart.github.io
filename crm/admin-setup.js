@@ -1,4 +1,4 @@
-// Admin Setup: Object Manager & User Management
+// Admin Setup: Users, Profiles, Role Hierarchy, Permission Sets & Object Manager
 function getSupabaseClient() {
   if (!window.sb) {
     throw new Error('Supabase client is not initialized. Check crm/js/config.js.');
@@ -15,25 +15,36 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-async function loadAdminSetup() {
+async function loadAdminSetup(defaultTab = 'users') {
   const main = document.getElementById('main-content');
   main.innerHTML = `
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-2xl font-bold text-slate-800">Admin Setup</h2>
-        <p class="text-sm text-slate-500">Manage Object Manager metadata, custom fields, and user roles.</p>
+        <p class="text-sm text-slate-500">Manage users, profiles, role hierarchy, permission sets, and object metadata.</p>
       </div>
-      <div class="flex gap-2">
-        <button type="button" onclick="renderObjectManager()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">Object Manager</button>
-        <button type="button" onclick="renderUserManagement()" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-900">Users &amp; Roles</button>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="renderUserManagement()" class="px-3.5 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800">Users</button>
+        <button type="button" onclick="renderProfilesMatrix()" class="px-3.5 py-2 bg-slate-700 text-white rounded-lg text-sm font-medium hover:bg-slate-800">Profiles</button>
+        <button type="button" onclick="renderRoleHierarchy()" class="px-3.5 py-2 bg-slate-700 text-white rounded-lg text-sm font-medium hover:bg-slate-800">Role Hierarchy</button>
+        <button type="button" onclick="renderPermissionSets()" class="px-3.5 py-2 bg-slate-700 text-white rounded-lg text-sm font-medium hover:bg-slate-800">Permission Sets</button>
+        <button type="button" onclick="renderObjectManager()" class="px-3.5 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">Object Manager</button>
       </div>
     </div>
     <div id="setup-body" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">Loading...</div>
   `;
-  await renderObjectManager();
+
+  if (defaultTab === 'objects') return renderObjectManager();
+  if (defaultTab === 'profiles') return renderProfilesMatrix();
+  if (defaultTab === 'roles') return renderRoleHierarchy();
+  if (defaultTab === 'perms') return renderPermissionSets();
+  return renderUserManagement();
 }
 
-async function renderObjectManager(selectedObj = 'leads') {
+// ============================================================
+// 1. USERS & + NEW USER (EDGE FUNCTION: create-crm-user)
+// ============================================================
+async function renderUserManagement() {
   const body = document.getElementById('setup-body');
   let sb;
   try {
@@ -43,41 +54,587 @@ async function renderObjectManager(selectedObj = 'leads') {
     return;
   }
 
-  const { data: objects, error: objError } = await sb
-    .from('crm_objects')
-    .select('*')
-    .order('label');
+  const [usersRes, profilesRes, rolesRes] = await Promise.all([
+    sb.from('users_profile').select('*').order('created_at'),
+    sb.from('crm_profiles').select('*').order('profile_name'),
+    sb.from('crm_roles').select('*').order('role_name'),
+  ]);
 
+  if (usersRes.error) {
+    body.innerHTML = `<p class="text-sm text-red-600">Failed to load users: ${escapeHtml(usersRes.error.message)}</p>`;
+    return;
+  }
+
+  const users = usersRes.data || [];
+  const profiles = profilesRes.data || [];
+  const roles = rolesRes.data || [];
+
+  const profileMap = Object.fromEntries(profiles.map((p) => [p.id, p.profile_name]));
+  const roleMap = Object.fromEntries(roles.map((r) => [r.id, r.role_name]));
+  const userMap = Object.fromEntries(users.map((u) => [u.id, u.full_name]));
+
+  window.__setupCache = { users, profiles, roles };
+
+  body.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b">
+      <div>
+        <h3 class="text-lg font-semibold text-slate-800">Users (${users.length})</h3>
+        <p class="text-xs text-slate-500">Create accounts, assign profiles &amp; roles, set reporting managers, or freeze login access.</p>
+      </div>
+      <button type="button" onclick="openNewUserModal()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New User</button>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50 text-slate-600 border-b">
+          <tr>
+            <th class="py-3 px-3">Name / Title</th>
+            <th class="py-3 px-3">Email</th>
+            <th class="py-3 px-3">Profile</th>
+            <th class="py-3 px-3">Role</th>
+            <th class="py-3 px-3">Manager</th>
+            <th class="py-3 px-3">Status</th>
+            <th class="py-3 px-3">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y">
+          ${users.map((u) => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-3 px-3">
+                <div class="font-medium text-slate-800">${escapeHtml(u.full_name)}</div>
+                <div class="text-xs text-slate-400">${escapeHtml(u.title || u.department || '')}</div>
+              </td>
+              <td class="py-3 px-3 text-slate-600">${escapeHtml(u.email)}</td>
+              <td class="py-3 px-3 text-xs">${escapeHtml(profileMap[u.profile_id] || '-')}</td>
+              <td class="py-3 px-3 text-xs">${escapeHtml(roleMap[u.role_id] || u.role || '-')}</td>
+              <td class="py-3 px-3 text-xs text-slate-600">${escapeHtml(userMap[u.manager_id] || '-')}</td>
+              <td class="py-3 px-3">
+                <span class="px-2 py-1 rounded-full text-xs ${u.is_frozen ? 'bg-amber-100 text-amber-800' : (u.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700')}">
+                  ${u.is_frozen ? 'Frozen' : (u.is_active ? 'Active' : 'Inactive')}
+                </span>
+              </td>
+              <td class="py-3 px-3 whitespace-nowrap space-x-2">
+                <button type="button" onclick="openEditUserModal('${escapeHtml(u.id)}')" class="text-blue-600 hover:underline text-xs font-medium">Edit</button>
+                <button type="button" onclick="toggleUserFreeze('${escapeHtml(u.id)}', ${!u.is_frozen})" class="text-amber-700 hover:underline text-xs font-medium">
+                  ${u.is_frozen ? 'Unfreeze' : 'Freeze'}
+                </button>
+                <button type="button" onclick="toggleUserActive('${escapeHtml(u.id)}', ${!u.is_active})" class="text-slate-600 hover:underline text-xs font-medium">
+                  ${u.is_active ? 'Deactivate' : 'Activate'}
+                </button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function openNewUserModal() {
+  const { profiles = [], roles = [], users = [] } = window.__setupCache || {};
+  const modal = document.getElementById('crm-modal');
+  document.getElementById('modal-title').textContent = 'New CRM User';
+  document.getElementById('modal-body').innerHTML = `
+    <form id="new-user-form" class="space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Full Name *</label>
+          <input type="text" id="nu-name" required class="w-full border rounded-lg px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Email *</label>
+          <input type="email" id="nu-email" required class="w-full border rounded-lg px-3 py-2 text-sm">
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Department</label>
+          <input type="text" id="nu-dept" placeholder="Sales / Service" class="w-full border rounded-lg px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Mobile</label>
+          <input type="text" id="nu-mobile" class="w-full border rounded-lg px-3 py-2 text-sm">
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Legacy Role</label>
+          <select id="nu-role" class="w-full border rounded-lg px-2.5 py-2 text-sm">
+            ${['Sales Rep', 'Service Agent', 'Manager', 'Admin'].map((r) => `<option value="${r}">${r}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Profile</label>
+          <select id="nu-profile" class="w-full border rounded-lg px-2.5 py-2 text-sm">
+            <option value="">-- Select --</option>
+            ${profiles.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.profile_name)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Role Hierarchy</label>
+          <select id="nu-role-id" class="w-full border rounded-lg px-2.5 py-2 text-sm">
+            <option value="">-- Select --</option>
+            ${roles.map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.role_name)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Reporting Manager</label>
+        <select id="nu-manager" class="w-full border rounded-lg px-2.5 py-2 text-sm">
+          <option value="">-- None --</option>
+          ${users.map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.full_name)} (${escapeHtml(u.email)})</option>`).join('')}
+        </select>
+      </div>
+      <div class="flex items-center gap-2 pt-1">
+        <input type="checkbox" id="nu-invite" class="rounded">
+        <label for="nu-invite" class="text-xs text-slate-700">Send email invite (uncheck to set temporary password below)</label>
+      </div>
+      <div id="nu-pass-wrap">
+        <label class="block text-xs font-medium text-slate-700 mb-1">Temporary Password (min 6 chars)</label>
+        <input type="password" id="nu-password" minlength="6" class="w-full border rounded-lg px-3 py-2 text-sm">
+      </div>
+      <p id="nu-error" class="text-xs text-red-600"></p>
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded-lg text-sm">Cancel</button>
+        <button type="submit" id="nu-submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">Create User</button>
+      </div>
+    </form>
+  `;
+  modal.classList.remove('hidden');
+
+  document.getElementById('nu-invite').onchange = (e) => {
+    document.getElementById('nu-pass-wrap').classList.toggle('hidden', e.target.checked);
+  };
+
+  document.getElementById('new-user-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('nu-error');
+    const btn = document.getElementById('nu-submit');
+    errEl.textContent = '';
+
+    const sendInvite = document.getElementById('nu-invite').checked;
+    const password = document.getElementById('nu-password').value;
+    if (!sendInvite && password.length < 6) {
+      errEl.textContent = 'Temporary password must be at least 6 characters.';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'Creating...';
+
+    try {
+      const sb = getSupabaseClient();
+      const { data, error } = await sb.functions.invoke('create-crm-user', {
+        body: {
+          full_name: document.getElementById('nu-name').value.trim(),
+          email: document.getElementById('nu-email').value.trim(),
+          department: document.getElementById('nu-dept').value.trim() || null,
+          mobile: document.getElementById('nu-mobile').value.trim() || null,
+          role: document.getElementById('nu-role').value,
+          profile_id: document.getElementById('nu-profile').value || null,
+          role_id: document.getElementById('nu-role-id').value || null,
+          manager_id: document.getElementById('nu-manager').value || null,
+          send_invite: sendInvite,
+          password: sendInvite ? null : password,
+        },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      closeModal();
+      await renderUserManagement();
+    } catch (err) {
+      errEl.textContent = err.message || 'Failed to create user.';
+      btn.disabled = false;
+      btn.textContent = 'Create User';
+    }
+  };
+}
+
+function openEditUserModal(userId) {
+  const { users = [], profiles = [], roles = [] } = window.__setupCache || {};
+  const user = users.find((u) => u.id === userId);
+  if (!user) return;
+
+  const modal = document.getElementById('crm-modal');
+  document.getElementById('modal-title').textContent = `Edit User: ${user.full_name}`;
+  document.getElementById('modal-body').innerHTML = `
+    <form id="edit-user-form" class="space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
+          <input type="text" id="eu-name" required value="${escapeHtml(user.full_name)}" class="w-full border rounded-lg px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Title</label>
+          <input type="text" id="eu-title" value="${escapeHtml(user.title || '')}" class="w-full border rounded-lg px-3 py-2 text-sm">
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Department</label>
+          <input type="text" id="eu-dept" value="${escapeHtml(user.department || '')}" class="w-full border rounded-lg px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Mobile</label>
+          <input type="text" id="eu-mobile" value="${escapeHtml(user.mobile || '')}" class="w-full border rounded-lg px-3 py-2 text-sm">
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Legacy Role</label>
+          <select id="eu-role" class="w-full border rounded-lg px-2.5 py-2 text-sm">
+            ${['Admin', 'Manager', 'Sales Rep', 'Service Agent'].map((r) => `<option value="${r}" ${user.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Profile</label>
+          <select id="eu-profile" class="w-full border rounded-lg px-2.5 py-2 text-sm">
+            <option value="">-- Select --</option>
+            ${profiles.map((p) => `<option value="${escapeHtml(p.id)}" ${user.profile_id === p.id ? 'selected' : ''}>${escapeHtml(p.profile_name)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Role Hierarchy</label>
+          <select id="eu-role-id" class="w-full border rounded-lg px-2.5 py-2 text-sm">
+            <option value="">-- Select --</option>
+            ${roles.map((r) => `<option value="${escapeHtml(r.id)}" ${user.role_id === r.id ? 'selected' : ''}>${escapeHtml(r.role_name)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Reporting Manager</label>
+        <select id="eu-manager" class="w-full border rounded-lg px-2.5 py-2 text-sm">
+          <option value="">-- None --</option>
+          ${users.filter((u) => u.id !== user.id).map((u) => `<option value="${escapeHtml(u.id)}" ${user.manager_id === u.id ? 'selected' : ''}>${escapeHtml(u.full_name)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded-lg text-sm">Cancel</button>
+        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">Save Changes</button>
+      </div>
+    </form>
+  `;
+  modal.classList.remove('hidden');
+
+  document.getElementById('edit-user-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const sb = getSupabaseClient();
+    const { error } = await sb.from('users_profile').update({
+      full_name: document.getElementById('eu-name').value.trim(),
+      title: document.getElementById('eu-title').value.trim() || null,
+      department: document.getElementById('eu-dept').value.trim() || null,
+      mobile: document.getElementById('eu-mobile').value.trim() || null,
+      role: document.getElementById('eu-role').value,
+      profile_id: document.getElementById('eu-profile').value || null,
+      role_id: document.getElementById('eu-role-id').value || null,
+      manager_id: document.getElementById('eu-manager').value || null,
+    }).eq('id', userId);
+
+    if (error) return alert('Error: ' + error.message);
+    closeModal();
+    await renderUserManagement();
+  };
+}
+
+async function toggleUserFreeze(userId, freeze) {
+  const sb = getSupabaseClient();
+  const { error } = await sb.from('users_profile').update({ is_frozen: freeze }).eq('id', userId);
+  if (error) return alert('Error: ' + error.message);
+  await renderUserManagement();
+}
+
+async function toggleUserActive(userId, active) {
+  const sb = getSupabaseClient();
+  const { error } = await sb.from('users_profile').update({ is_active: active }).eq('id', userId);
+  if (error) return alert('Error: ' + error.message);
+  await renderUserManagement();
+}
+
+// ============================================================
+// 2. PROFILES & OBJECT PERMISSIONS MATRIX
+// ============================================================
+async function renderProfilesMatrix(selectedProfileId = null) {
+  const body = document.getElementById('setup-body');
+  const sb = getSupabaseClient();
+
+  const [profilesRes, objectsRes] = await Promise.all([
+    sb.from('crm_profiles').select('*').order('profile_name'),
+    sb.from('crm_objects').select('*').order('label'),
+  ]);
+
+  const profiles = profilesRes.data || [];
+  const objects = objectsRes.data || [];
+  const activeProfileId = selectedProfileId || profiles[0]?.id;
+
+  const { data: perms } = activeProfileId
+    ? await sb.from('profile_object_permissions').select('*').eq('profile_id', activeProfileId)
+    : { data: [] };
+
+  const permMap = Object.fromEntries((perms || []).map((p) => [p.object_api_name, p]));
+
+  body.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b">
+      <div class="flex items-center gap-3">
+        <label class="text-sm font-semibold text-slate-700">Profile:</label>
+        <select onchange="renderProfilesMatrix(this.value)" class="border rounded-lg px-3 py-2 text-sm">
+          ${profiles.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === activeProfileId ? 'selected' : ''}>${escapeHtml(p.profile_name)}</option>`).join('')}
+        </select>
+      </div>
+      <button type="button" onclick="openNewProfileModal()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New Profile</button>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50 text-slate-600 border-b">
+          <tr>
+            <th class="py-3 px-4">Object</th>
+            <th class="py-3 px-3 text-center">Create</th>
+            <th class="py-3 px-3 text-center">Read</th>
+            <th class="py-3 px-3 text-center">Edit</th>
+            <th class="py-3 px-3 text-center">Delete</th>
+            <th class="py-3 px-3 text-center">View All</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y">
+          ${objects.map((o) => {
+            const p = permMap[o.api_name] || {};
+            return `
+              <tr>
+                <td class="py-3 px-4 font-medium">${escapeHtml(o.label)}</td>
+                ${['can_create', 'can_read', 'can_edit', 'can_delete', 'view_all'].map((col) => `
+                  <td class="py-3 px-3 text-center">
+                    <input type="checkbox" ${p[col] ? 'checked' : ''}
+                      onchange="saveProfilePermission('${escapeHtml(activeProfileId)}', '${escapeHtml(o.api_name)}', '${col}', this.checked)">
+                  </td>
+                `).join('')}
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function openNewProfileModal() {
+  const modal = document.getElementById('crm-modal');
+  document.getElementById('modal-title').textContent = 'New Profile';
+  document.getElementById('modal-body').innerHTML = `
+    <form id="new-profile-form" class="space-y-3">
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Profile Name *</label>
+        <input type="text" id="np-name" required placeholder="e.g. Regional Sales Profile" class="w-full border rounded-lg px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Description</label>
+        <textarea id="np-desc" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded-lg text-sm">Cancel</button>
+        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">Create Profile</button>
+      </div>
+    </form>
+  `;
+  modal.classList.remove('hidden');
+
+  document.getElementById('new-profile-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const sb = getSupabaseClient();
+    const { data, error } = await sb.from('crm_profiles').insert({
+      profile_name: document.getElementById('np-name').value.trim(),
+      description: document.getElementById('np-desc').value.trim() || null,
+    }).select().single();
+    if (error) return alert('Error: ' + error.message);
+    closeModal();
+    await renderProfilesMatrix(data.id);
+  };
+}
+
+async function saveProfilePermission(profileId, objectApi, field, value) {
+  const sb = getSupabaseClient();
+  const { error } = await sb.from('profile_object_permissions').upsert({
+    profile_id: profileId,
+    object_api_name: objectApi,
+    [field]: value,
+  }, { onConflict: 'profile_id,object_api_name' });
+  if (error) alert('Error: ' + error.message);
+}
+
+// ============================================================
+// 3. ROLE HIERARCHY
+// ============================================================
+async function renderRoleHierarchy() {
+  const body = document.getElementById('setup-body');
+  const sb = getSupabaseClient();
+  const { data: roles = [] } = await sb.from('crm_roles').select('*').order('role_name');
+
+  const childrenMap = {};
+  roles.forEach((r) => {
+    const key = r.parent_role_id || 'ROOT';
+    if (!childrenMap[key]) childrenMap[key] = [];
+    childrenMap[key].push(r);
+  });
+
+  function renderTree(parentKey, depth = 0) {
+    const items = childrenMap[parentKey] || [];
+    if (!items.length) return '';
+    return `<ul class="space-y-2 ${depth > 0 ? 'ml-6 pl-4 border-l-2 border-slate-200 mt-2' : ''}">
+      ${items.map((r) => `
+        <li>
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border text-sm font-medium text-slate-800">
+            <span>${escapeHtml(r.role_name)}</span>
+            ${r.description ? `<span class="text-xs text-slate-400">(${escapeHtml(r.description)})</span>` : ''}
+          </div>
+          ${renderTree(r.id, depth + 1)}
+        </li>
+      `).join('')}
+    </ul>`;
+  }
+
+  body.innerHTML = `
+    <div class="flex items-center justify-between mb-5 pb-4 border-b">
+      <div>
+        <h3 class="text-lg font-semibold text-slate-800">Role Hierarchy</h3>
+        <p class="text-xs text-slate-500">Vertical reporting structure for record visibility.</p>
+      </div>
+      <button type="button" onclick="openNewRoleModal()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New Role</button>
+    </div>
+    ${renderTree('ROOT') || '<p class="text-sm text-slate-500">No roles configured.</p>'}
+  `;
+  window.__rolesCache = roles;
+}
+
+function openNewRoleModal() {
+  const roles = window.__rolesCache || [];
+  const modal = document.getElementById('crm-modal');
+  document.getElementById('modal-title').textContent = 'New Role';
+  document.getElementById('modal-body').innerHTML = `
+    <form id="new-role-form" class="space-y-3">
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Role Name *</label>
+        <input type="text" id="nr-name" required placeholder="e.g. Regional Sales Manager" class="w-full border rounded-lg px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Reports To (Parent Role)</label>
+        <select id="nr-parent" class="w-full border rounded-lg px-3 py-2 text-sm">
+          <option value="">-- Top Level --</option>
+          ${roles.map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.role_name)}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Description</label>
+        <input type="text" id="nr-desc" class="w-full border rounded-lg px-3 py-2 text-sm">
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded-lg text-sm">Cancel</button>
+        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">Save Role</button>
+      </div>
+    </form>
+  `;
+  modal.classList.remove('hidden');
+
+  document.getElementById('new-role-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const sb = getSupabaseClient();
+    const { error } = await sb.from('crm_roles').insert({
+      role_name: document.getElementById('nr-name').value.trim(),
+      parent_role_id: document.getElementById('nr-parent').value || null,
+      description: document.getElementById('nr-desc').value.trim() || null,
+    });
+    if (error) return alert('Error: ' + error.message);
+    closeModal();
+    await renderRoleHierarchy();
+  };
+}
+
+// ============================================================
+// 4. PERMISSION SETS & USER ASSIGNMENTS
+// ============================================================
+async function renderPermissionSets(selectedUserId = null) {
+  const body = document.getElementById('setup-body');
+  const sb = getSupabaseClient();
+
+  const [usersRes, permSetsRes] = await Promise.all([
+    sb.from('users_profile').select('id, full_name, email').order('full_name'),
+    sb.from('crm_permission_sets').select('*').order('name'),
+  ]);
+
+  const users = usersRes.data || [];
+  const permSets = permSetsRes.data || [];
+  const activeUserId = selectedUserId || users[0]?.id;
+
+  const { data: assigned = [] } = activeUserId
+    ? await sb.from('user_permission_sets').select('permission_set_id').eq('user_id', activeUserId)
+    : { data: [] };
+
+  const assignedSet = new Set(assigned.map((a) => a.permission_set_id));
+
+  body.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b">
+      <div class="flex items-center gap-3">
+        <label class="text-sm font-semibold text-slate-700">User:</label>
+        <select onchange="renderPermissionSets(this.value)" class="border rounded-lg px-3 py-2 text-sm">
+          ${users.map((u) => `<option value="${escapeHtml(u.id)}" ${u.id === activeUserId ? 'selected' : ''}>${escapeHtml(u.full_name)} (${escapeHtml(u.email)})</option>`).join('')}
+        </select>
+      </div>
+    </div>
+
+    <div class="space-y-2">
+      ${permSets.map((ps) => `
+        <label class="flex items-center justify-between p-3 rounded-lg border hover:bg-slate-50 cursor-pointer">
+          <div>
+            <div class="text-sm font-medium text-slate-800">${escapeHtml(ps.name)}</div>
+            <div class="text-xs text-slate-500">${escapeHtml(ps.description || ps.permission_key)}</div>
+          </div>
+          <input type="checkbox" ${assignedSet.has(ps.id) ? 'checked' : ''}
+            onchange="toggleUserPermissionSet('${escapeHtml(activeUserId)}', '${escapeHtml(ps.id)}', this.checked)">
+        </label>
+      `).join('')}
+    </div>
+  `;
+}
+
+async function toggleUserPermissionSet(userId, permSetId, enabled) {
+  const sb = getSupabaseClient();
+  if (enabled) {
+    const { error } = await sb.from('user_permission_sets').insert({ user_id: userId, permission_set_id: permSetId });
+    if (error) alert('Error: ' + error.message);
+  } else {
+    const { error } = await sb.from('user_permission_sets').delete().eq('user_id', userId).eq('permission_set_id', permSetId);
+    if (error) alert('Error: ' + error.message);
+  }
+}
+
+// ============================================================
+// 5. OBJECT MANAGER (CUSTOM FIELDS)
+// ============================================================
+async function renderObjectManager(selectedObj = 'leads') {
+  const body = document.getElementById('setup-body');
+  const sb = getSupabaseClient();
+
+  const { data: objects = [], error: objError } = await sb.from('crm_objects').select('*').order('label');
   if (objError) {
     body.innerHTML = `<p class="text-sm text-red-600">Failed to load objects: ${escapeHtml(objError.message)}</p>`;
     return;
   }
 
-  const activeObj = (objects || []).some((o) => o.api_name === selectedObj)
+  const activeObj = objects.some((o) => o.api_name === selectedObj)
     ? selectedObj
-    : (objects?.[0]?.api_name || 'leads');
+    : (objects[0]?.api_name || 'leads');
 
-  const { data: fields, error: fieldError } = await sb
+  const { data: fields = [] } = await sb
     .from('crm_fields')
     .select('*')
     .eq('object_api_name', activeObj)
     .order('display_order');
 
-  if (fieldError) {
-    body.innerHTML = `<p class="text-sm text-red-600">Failed to load fields: ${escapeHtml(fieldError.message)}</p>`;
-    return;
-  }
-
   body.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6 pb-4 border-b">
       <div class="flex items-center gap-3">
-        <label for="om-object-select" class="text-sm font-semibold text-slate-700">Object:</label>
-        <select id="om-object-select" onchange="renderObjectManager(this.value)" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
-          ${(objects || []).map((o) => `
-            <option value="${escapeHtml(o.api_name)}" ${o.api_name === activeObj ? 'selected' : ''}>
-              ${escapeHtml(o.label)} (${escapeHtml(o.api_name)})
-            </option>
-          `).join('')}
+        <label class="text-sm font-semibold text-slate-700">Object:</label>
+        <select onchange="renderObjectManager(this.value)" class="border rounded-lg px-3 py-2 text-sm">
+          ${objects.map((o) => `<option value="${escapeHtml(o.api_name)}" ${o.api_name === activeObj ? 'selected' : ''}>${escapeHtml(o.label)} (${escapeHtml(o.api_name)})</option>`).join('')}
         </select>
       </div>
       <button type="button" onclick="openNewFieldModal('${escapeHtml(activeObj)}')" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New Custom Field</button>
@@ -96,11 +653,9 @@ async function renderObjectManager(selectedObj = 'leads') {
           </tr>
         </thead>
         <tbody class="divide-y">
-          ${(fields || []).length === 0 ? `
-            <tr><td colspan="6" class="py-6 px-4 text-center text-slate-500">No fields configured for this object yet.</td></tr>
-          ` : (fields || []).map((f) => `
+          ${fields.map((f) => `
             <tr class="hover:bg-slate-50">
-              <td class="py-3 px-4 font-medium text-slate-800">${escapeHtml(f.field_label)}</td>
+              <td class="py-3 px-4 font-medium">${escapeHtml(f.field_label)}</td>
               <td class="py-3 px-4 font-mono text-xs text-slate-500">${escapeHtml(f.field_api_name)}</td>
               <td class="py-3 px-4 uppercase text-xs">${escapeHtml(f.data_type)}</td>
               <td class="py-3 px-4">${f.is_required ? '<span class="text-red-600 font-semibold">Yes</span>' : 'No'}</td>
@@ -128,11 +683,11 @@ function openNewFieldModal(objectApi) {
   document.getElementById('modal-body').innerHTML = `
     <form id="new-field-form" class="space-y-4">
       <div>
-        <label for="nf-label" class="block text-sm font-medium text-slate-700 mb-1">Field Label *</label>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Field Label *</label>
         <input type="text" id="nf-label" required placeholder="e.g. Machine Model" class="w-full border rounded-lg px-3 py-2 text-sm">
       </div>
       <div>
-        <label for="nf-type" class="block text-sm font-medium text-slate-700 mb-1">Data Type *</label>
+        <label class="block text-sm font-medium text-slate-700 mb-1">Data Type *</label>
         <select id="nf-type" onchange="document.getElementById('nf-picklist-wrap').classList.toggle('hidden', this.value !== 'picklist')" class="w-full border rounded-lg px-3 py-2 text-sm">
           <option value="text">Text</option>
           <option value="textarea">Long Text</option>
@@ -146,8 +701,8 @@ function openNewFieldModal(objectApi) {
         </select>
       </div>
       <div id="nf-picklist-wrap" class="hidden">
-        <label for="nf-options" class="block text-sm font-medium text-slate-700 mb-1">Picklist Options (comma-separated)</label>
-        <input type="text" id="nf-options" placeholder="e.g. Option 1, Option 2, Option 3" class="w-full border rounded-lg px-3 py-2 text-sm">
+        <label class="block text-sm font-medium text-slate-700 mb-1">Picklist Options (comma-separated)</label>
+        <input type="text" id="nf-options" class="w-full border rounded-lg px-3 py-2 text-sm">
       </div>
       <div class="flex items-center gap-2">
         <input type="checkbox" id="nf-required" class="rounded">
@@ -163,139 +718,32 @@ function openNewFieldModal(objectApi) {
 
   document.getElementById('new-field-form').onsubmit = async (e) => {
     e.preventDefault();
-    let sb;
-    try {
-      sb = getSupabaseClient();
-    } catch (err) {
-      alert(err.message);
-      return;
-    }
-
+    const sb = getSupabaseClient();
     const label = document.getElementById('nf-label').value.trim();
     const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-    const apiName = slug || `custom_field_${Date.now()}`;
     const dataType = document.getElementById('nf-type').value;
-    const rawOpts = document.getElementById('nf-options').value;
     const picklistOptions = dataType === 'picklist'
-      ? rawOpts.split(',').map((s) => s.trim()).filter(Boolean)
+      ? document.getElementById('nf-options').value.split(',').map((s) => s.trim()).filter(Boolean)
       : [];
-    const isRequired = document.getElementById('nf-required').checked;
 
     const { error } = await sb.from('crm_fields').insert({
       object_api_name: objectApi,
       field_label: label,
-      field_api_name: apiName,
+      field_api_name: slug || `custom_field_${Date.now()}`,
       data_type: dataType,
       picklist_options: picklistOptions,
-      is_required: isRequired,
-      is_custom: true
+      is_required: document.getElementById('nf-required').checked,
+      is_custom: true,
     });
-
-    if (error) {
-      alert('Error: ' + error.message);
-      return;
-    }
+    if (error) return alert('Error: ' + error.message);
     closeModal();
     await renderObjectManager(objectApi);
   };
 }
 
 async function toggleFieldStatus(fieldId, newStatus, selectedObj) {
-  let sb;
-  try {
-    sb = getSupabaseClient();
-  } catch (err) {
-    alert(err.message);
-    return;
-  }
-
+  const sb = getSupabaseClient();
   const { error } = await sb.from('crm_fields').update({ is_active: newStatus }).eq('id', fieldId);
-  if (error) {
-    alert('Error: ' + error.message);
-    return;
-  }
+  if (error) return alert('Error: ' + error.message);
   await renderObjectManager(selectedObj);
-}
-
-async function renderUserManagement() {
-  const body = document.getElementById('setup-body');
-  let sb;
-  try {
-    sb = getSupabaseClient();
-  } catch (err) {
-    body.innerHTML = `<p class="text-sm text-red-600">${escapeHtml(err.message)}</p>`;
-    return;
-  }
-
-  const { data: users, error } = await sb.from('users_profile').select('*').order('created_at');
-  if (error) {
-    body.innerHTML = `<p class="text-sm text-red-600">Failed to load users: ${escapeHtml(error.message)}</p>`;
-    return;
-  }
-
-  body.innerHTML = `
-    <h3 class="text-lg font-semibold text-slate-800 mb-4">Registered Users &amp; Roles</h3>
-    <div class="overflow-x-auto">
-      <table class="w-full text-left text-sm">
-        <thead class="bg-slate-50 text-slate-600 border-b">
-          <tr>
-            <th class="py-3 px-4">Name</th>
-            <th class="py-3 px-4">Email</th>
-            <th class="py-3 px-4">Role</th>
-            <th class="py-3 px-4">Status</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y">
-          ${(users || []).map((u) => `
-            <tr>
-              <td class="py-3 px-4 font-medium">${escapeHtml(u.full_name)}</td>
-              <td class="py-3 px-4 text-slate-600">${escapeHtml(u.email)}</td>
-              <td class="py-3 px-4">
-                <select onchange="updateUserRole('${escapeHtml(u.id)}', this.value)" class="border rounded px-2 py-1 text-xs">
-                  ${['Admin', 'Manager', 'Sales Rep', 'Service Agent'].map((r) => `
-                    <option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>
-                  `).join('')}
-                </select>
-              </td>
-              <td class="py-3 px-4">
-                <button type="button" onclick="toggleUserActive('${escapeHtml(u.id)}', ${!u.is_active})" class="px-2 py-1 rounded text-xs font-medium ${u.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">
-                  ${u.is_active ? 'Active' : 'Inactive'}
-                </button>
-              </td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-
-async function updateUserRole(userId, newRole) {
-  let sb;
-  try {
-    sb = getSupabaseClient();
-  } catch (err) {
-    alert(err.message);
-    return;
-  }
-
-  const { error } = await sb.from('users_profile').update({ role: newRole }).eq('id', userId);
-  if (error) alert('Error: ' + error.message);
-}
-
-async function toggleUserActive(userId, newStatus) {
-  let sb;
-  try {
-    sb = getSupabaseClient();
-  } catch (err) {
-    alert(err.message);
-    return;
-  }
-
-  const { error } = await sb.from('users_profile').update({ is_active: newStatus }).eq('id', userId);
-  if (error) {
-    alert('Error: ' + error.message);
-    return;
-  }
-  await renderUserManagement();
 }
