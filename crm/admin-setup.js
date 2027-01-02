@@ -1,4 +1,4 @@
-// Admin Setup: Users, Profiles, Role Hierarchy, Permission Sets & Object Manager
+// Admin Setup: Full CRUD for Users, Profiles, Role Hierarchy, Permission Sets & Object Manager
 function getSupabaseClient() {
   if (!window.sb) {
     throw new Error('Supabase client is not initialized. Check crm/js/config.js.');
@@ -46,13 +46,7 @@ async function loadAdminSetup(defaultTab = 'users') {
 // ============================================================
 async function renderUserManagement() {
   const body = document.getElementById('setup-body');
-  let sb;
-  try {
-    sb = getSupabaseClient();
-  } catch (err) {
-    body.innerHTML = `<p class="text-sm text-red-600">${escapeHtml(err.message)}</p>`;
-    return;
-  }
+  const sb = getSupabaseClient();
 
   const [usersRes, profilesRes, rolesRes] = await Promise.all([
     sb.from('users_profile').select('*').order('created_at'),
@@ -158,7 +152,7 @@ function openNewUserModal() {
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
-          <label class="block text-xs font-medium text-slate-700 mb-1">Legacy Role</label>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Access Level</label>
           <select id="nu-role" class="w-full border rounded-lg px-2.5 py-2 text-sm">
             ${['Sales Rep', 'Service Agent', 'Manager', 'Admin'].map((r) => `<option value="${r}">${r}</option>`).join('')}
           </select>
@@ -282,7 +276,7 @@ function openEditUserModal(userId) {
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
-          <label class="block text-xs font-medium text-slate-700 mb-1">Legacy Role</label>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Access Level</label>
           <select id="eu-role" class="w-full border rounded-lg px-2.5 py-2 text-sm">
             ${['Admin', 'Manager', 'Sales Rep', 'Service Agent'].map((r) => `<option value="${r}" ${user.role === r ? 'selected' : ''}>${r}</option>`).join('')}
           </select>
@@ -352,7 +346,7 @@ async function toggleUserActive(userId, active) {
 }
 
 // ============================================================
-// 2. PROFILES & OBJECT PERMISSIONS MATRIX
+// 2. PROFILES (CREATE, CLONE, EDIT, DELETE + CRUD MATRIX)
 // ============================================================
 async function renderProfilesMatrix(selectedProfileId = null) {
   const body = document.getElementById('setup-body');
@@ -365,24 +359,33 @@ async function renderProfilesMatrix(selectedProfileId = null) {
 
   const profiles = profilesRes.data || [];
   const objects = objectsRes.data || [];
-  const activeProfileId = selectedProfileId || profiles[0]?.id;
+  const activeProfile = profiles.find((p) => p.id === selectedProfileId) || profiles[0] || null;
+  const activeProfileId = activeProfile?.id || null;
 
-  const { data: perms } = activeProfileId
+  const { data: perms = [] } = activeProfileId
     ? await sb.from('profile_object_permissions').select('*').eq('profile_id', activeProfileId)
     : { data: [] };
 
-  const permMap = Object.fromEntries((perms || []).map((p) => [p.object_api_name, p]));
+  const permMap = Object.fromEntries(perms.map((p) => [p.object_api_name, p]));
+  window.__profilesCache = { profiles, activeProfile, perms };
 
   body.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b">
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <label class="text-sm font-semibold text-slate-700">Profile:</label>
         <select onchange="renderProfilesMatrix(this.value)" class="border rounded-lg px-3 py-2 text-sm">
-          ${profiles.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === activeProfileId ? 'selected' : ''}>${escapeHtml(p.profile_name)}</option>`).join('')}
+          ${profiles.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === activeProfileId ? 'selected' : ''}>${escapeHtml(p.profile_name)}${p.is_system ? ' (System)' : ''}</option>`).join('')}
         </select>
+        ${activeProfile ? `
+          <button type="button" onclick="openProfileModal('edit')" class="px-3 py-1.5 border rounded-lg text-xs font-medium hover:bg-slate-50">Edit</button>
+          <button type="button" onclick="openProfileModal('clone')" class="px-3 py-1.5 border rounded-lg text-xs font-medium text-blue-600 hover:bg-blue-50">Clone</button>
+          ${!activeProfile.is_system ? `<button type="button" onclick="deleteProfile('${escapeHtml(activeProfile.id)}')" class="px-3 py-1.5 border border-red-200 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50">Delete</button>` : ''}
+        ` : ''}
       </div>
-      <button type="button" onclick="openNewProfileModal()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New Profile</button>
+      <button type="button" onclick="openProfileModal('new')" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New Profile</button>
     </div>
+
+    ${activeProfile?.description ? `<p class="text-xs text-slate-500 mb-4">${escapeHtml(activeProfile.description)}</p>` : ''}
 
     <div class="overflow-x-auto">
       <table class="w-full text-left text-sm">
@@ -400,8 +403,8 @@ async function renderProfilesMatrix(selectedProfileId = null) {
           ${objects.map((o) => {
             const p = permMap[o.api_name] || {};
             return `
-              <tr>
-                <td class="py-3 px-4 font-medium">${escapeHtml(o.label)}</td>
+              <tr class="hover:bg-slate-50">
+                <td class="py-3 px-4 font-medium">${escapeHtml(o.label)} <span class="text-xs text-slate-400 font-mono">(${escapeHtml(o.api_name)})</span></td>
                 ${['can_create', 'can_read', 'can_edit', 'can_delete', 'view_all'].map((col) => `
                   <td class="py-3 px-3 text-center">
                     <input type="checkbox" ${p[col] ? 'checked' : ''}
@@ -417,38 +420,79 @@ async function renderProfilesMatrix(selectedProfileId = null) {
   `;
 }
 
-function openNewProfileModal() {
+function openProfileModal(mode = 'new') {
+  const { activeProfile, perms = [] } = window.__profilesCache || {};
+  const isEdit = mode === 'edit' && activeProfile;
+  const isClone = mode === 'clone' && activeProfile;
+
   const modal = document.getElementById('crm-modal');
-  document.getElementById('modal-title').textContent = 'New Profile';
+  document.getElementById('modal-title').textContent = isEdit
+    ? `Edit Profile: ${activeProfile.profile_name}`
+    : (isClone ? `Clone Profile: ${activeProfile.profile_name}` : 'New Profile');
+
   document.getElementById('modal-body').innerHTML = `
-    <form id="new-profile-form" class="space-y-3">
+    <form id="profile-form" class="space-y-3">
       <div>
         <label class="block text-xs font-medium text-slate-700 mb-1">Profile Name *</label>
-        <input type="text" id="np-name" required placeholder="e.g. Regional Sales Profile" class="w-full border rounded-lg px-3 py-2 text-sm">
+        <input type="text" id="pf-name" required
+          value="${isEdit ? escapeHtml(activeProfile.profile_name) : (isClone ? escapeHtml(activeProfile.profile_name + ' Copy') : '')}"
+          placeholder="e.g. Custom Sales Profile" class="w-full border rounded-lg px-3 py-2 text-sm">
       </div>
       <div>
         <label class="block text-xs font-medium text-slate-700 mb-1">Description</label>
-        <textarea id="np-desc" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm"></textarea>
+        <textarea id="pf-desc" rows="2" class="w-full border rounded-lg px-3 py-2 text-sm">${isEdit || isClone ? escapeHtml(activeProfile.description || '') : ''}</textarea>
       </div>
       <div class="flex justify-end gap-2 pt-3 border-t">
         <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded-lg text-sm">Cancel</button>
-        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">Create Profile</button>
+        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">
+          ${isEdit ? 'Save Changes' : (isClone ? 'Clone Profile' : 'Create Profile')}
+        </button>
       </div>
     </form>
   `;
   modal.classList.remove('hidden');
 
-  document.getElementById('new-profile-form').onsubmit = async (e) => {
+  document.getElementById('profile-form').onsubmit = async (e) => {
     e.preventDefault();
     const sb = getSupabaseClient();
-    const { data, error } = await sb.from('crm_profiles').insert({
-      profile_name: document.getElementById('np-name').value.trim(),
-      description: document.getElementById('np-desc').value.trim() || null,
-    }).select().single();
+    const name = document.getElementById('pf-name').value.trim();
+    const description = document.getElementById('pf-desc').value.trim() || null;
+
+    if (isEdit) {
+      const { error } = await sb.from('crm_profiles').update({ profile_name: name, description }).eq('id', activeProfile.id);
+      if (error) return alert('Error: ' + error.message);
+      closeModal();
+      return renderProfilesMatrix(activeProfile.id);
+    }
+
+    const { data, error } = await sb.from('crm_profiles').insert({ profile_name: name, description, is_system: false }).select().single();
     if (error) return alert('Error: ' + error.message);
+
+    // If cloning, copy all object permissions from the source profile
+    if (isClone && perms.length > 0) {
+      const clonedPerms = perms.map((p) => ({
+        profile_id: data.id,
+        object_api_name: p.object_api_name,
+        can_create: p.can_create,
+        can_read: p.can_read,
+        can_edit: p.can_edit,
+        can_delete: p.can_delete,
+        view_all: p.view_all,
+      }));
+      await sb.from('profile_object_permissions').insert(clonedPerms);
+    }
+
     closeModal();
-    await renderProfilesMatrix(data.id);
+    return renderProfilesMatrix(data.id);
   };
+}
+
+async function deleteProfile(profileId) {
+  if (!confirm('Delete this profile? Users assigned to it will be unlinked.')) return;
+  const sb = getSupabaseClient();
+  const { error } = await sb.from('crm_profiles').delete().eq('id', profileId);
+  if (error) return alert('Error: ' + error.message);
+  await renderProfilesMatrix();
 }
 
 async function saveProfilePermission(profileId, objectApi, field, value) {
@@ -462,12 +506,13 @@ async function saveProfilePermission(profileId, objectApi, field, value) {
 }
 
 // ============================================================
-// 3. ROLE HIERARCHY
+// 3. ROLE HIERARCHY (CREATE, EDIT/REPARENT, DELETE)
 // ============================================================
 async function renderRoleHierarchy() {
   const body = document.getElementById('setup-body');
   const sb = getSupabaseClient();
   const { data: roles = [] } = await sb.from('crm_roles').select('*').order('role_name');
+  window.__rolesCache = roles;
 
   const childrenMap = {};
   roles.forEach((r) => {
@@ -482,9 +527,15 @@ async function renderRoleHierarchy() {
     return `<ul class="space-y-2 ${depth > 0 ? 'ml-6 pl-4 border-l-2 border-slate-200 mt-2' : ''}">
       ${items.map((r) => `
         <li>
-          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border text-sm font-medium text-slate-800">
-            <span>${escapeHtml(r.role_name)}</span>
-            ${r.description ? `<span class="text-xs text-slate-400">(${escapeHtml(r.description)})</span>` : ''}
+          <div class="inline-flex flex-wrap items-center gap-3 px-3 py-2 rounded-lg bg-slate-50 border text-sm">
+            <div>
+              <span class="font-semibold text-slate-800">${escapeHtml(r.role_name)}</span>
+              ${r.description ? `<span class="text-xs text-slate-400 ml-1">(${escapeHtml(r.description)})</span>` : ''}
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <button type="button" onclick="openRoleModal('${escapeHtml(r.id)}')" class="text-blue-600 hover:underline font-medium">Edit</button>
+              <button type="button" onclick="deleteRole('${escapeHtml(r.id)}')" class="text-red-600 hover:underline font-medium">Delete</button>
+            </div>
           </div>
           ${renderTree(r.id, depth + 1)}
         </li>
@@ -496,60 +547,76 @@ async function renderRoleHierarchy() {
     <div class="flex items-center justify-between mb-5 pb-4 border-b">
       <div>
         <h3 class="text-lg font-semibold text-slate-800">Role Hierarchy</h3>
-        <p class="text-xs text-slate-500">Vertical reporting structure for record visibility.</p>
+        <p class="text-xs text-slate-500">Create, edit, reparent, or delete roles in your reporting tree.</p>
       </div>
-      <button type="button" onclick="openNewRoleModal()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New Role</button>
+      <button type="button" onclick="openRoleModal()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New Role</button>
     </div>
     ${renderTree('ROOT') || '<p class="text-sm text-slate-500">No roles configured.</p>'}
   `;
-  window.__rolesCache = roles;
 }
 
-function openNewRoleModal() {
+function openRoleModal(roleId = null) {
   const roles = window.__rolesCache || [];
+  const existing = roleId ? roles.find((r) => r.id === roleId) : null;
+
   const modal = document.getElementById('crm-modal');
-  document.getElementById('modal-title').textContent = 'New Role';
+  document.getElementById('modal-title').textContent = existing ? `Edit Role: ${existing.role_name}` : 'New Role';
   document.getElementById('modal-body').innerHTML = `
-    <form id="new-role-form" class="space-y-3">
+    <form id="role-form" class="space-y-3">
       <div>
         <label class="block text-xs font-medium text-slate-700 mb-1">Role Name *</label>
-        <input type="text" id="nr-name" required placeholder="e.g. Regional Sales Manager" class="w-full border rounded-lg px-3 py-2 text-sm">
+        <input type="text" id="rl-name" required value="${existing ? escapeHtml(existing.role_name) : ''}" placeholder="e.g. Regional Sales Manager" class="w-full border rounded-lg px-3 py-2 text-sm">
       </div>
       <div>
         <label class="block text-xs font-medium text-slate-700 mb-1">Reports To (Parent Role)</label>
-        <select id="nr-parent" class="w-full border rounded-lg px-3 py-2 text-sm">
+        <select id="rl-parent" class="w-full border rounded-lg px-3 py-2 text-sm">
           <option value="">-- Top Level --</option>
-          ${roles.map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.role_name)}</option>`).join('')}
+          ${roles
+            .filter((r) => !existing || r.id !== existing.id)
+            .map((r) => `<option value="${escapeHtml(r.id)}" ${existing?.parent_role_id === r.id ? 'selected' : ''}>${escapeHtml(r.role_name)}</option>`)
+            .join('')}
         </select>
       </div>
       <div>
         <label class="block text-xs font-medium text-slate-700 mb-1">Description</label>
-        <input type="text" id="nr-desc" class="w-full border rounded-lg px-3 py-2 text-sm">
+        <input type="text" id="rl-desc" value="${existing ? escapeHtml(existing.description || '') : ''}" class="w-full border rounded-lg px-3 py-2 text-sm">
       </div>
       <div class="flex justify-end gap-2 pt-3 border-t">
         <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded-lg text-sm">Cancel</button>
-        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">Save Role</button>
+        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">${existing ? 'Save Changes' : 'Save Role'}</button>
       </div>
     </form>
   `;
   modal.classList.remove('hidden');
 
-  document.getElementById('new-role-form').onsubmit = async (e) => {
+  document.getElementById('role-form').onsubmit = async (e) => {
     e.preventDefault();
     const sb = getSupabaseClient();
-    const { error } = await sb.from('crm_roles').insert({
-      role_name: document.getElementById('nr-name').value.trim(),
-      parent_role_id: document.getElementById('nr-parent').value || null,
-      description: document.getElementById('nr-desc').value.trim() || null,
-    });
-    if (error) return alert('Error: ' + error.message);
+    const payload = {
+      role_name: document.getElementById('rl-name').value.trim(),
+      parent_role_id: document.getElementById('rl-parent').value || null,
+      description: document.getElementById('rl-desc').value.trim() || null,
+    };
+    const res = existing
+      ? await sb.from('crm_roles').update(payload).eq('id', existing.id)
+      : await sb.from('crm_roles').insert(payload);
+
+    if (res.error) return alert('Error: ' + res.error.message);
     closeModal();
     await renderRoleHierarchy();
   };
 }
 
+async function deleteRole(roleId) {
+  if (!confirm('Delete this role? Sub-roles and assigned users will become unlinked.')) return;
+  const sb = getSupabaseClient();
+  const { error } = await sb.from('crm_roles').delete().eq('id', roleId);
+  if (error) return alert('Error: ' + error.message);
+  await renderRoleHierarchy();
+}
+
 // ============================================================
-// 4. PERMISSION SETS & USER ASSIGNMENTS
+// 4. PERMISSION SETS (CREATE, DELETE & ASSIGN TO USERS)
 // ============================================================
 async function renderPermissionSets(selectedUserId = null) {
   const body = document.getElementById('setup-body');
@@ -573,26 +640,77 @@ async function renderPermissionSets(selectedUserId = null) {
   body.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b">
       <div class="flex items-center gap-3">
-        <label class="text-sm font-semibold text-slate-700">User:</label>
+        <label class="text-sm font-semibold text-slate-700">Assign to User:</label>
         <select onchange="renderPermissionSets(this.value)" class="border rounded-lg px-3 py-2 text-sm">
           ${users.map((u) => `<option value="${escapeHtml(u.id)}" ${u.id === activeUserId ? 'selected' : ''}>${escapeHtml(u.full_name)} (${escapeHtml(u.email)})</option>`).join('')}
         </select>
       </div>
+      <button type="button" onclick="openNewPermSetModal()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New Permission Set</button>
     </div>
 
     <div class="space-y-2">
       ${permSets.map((ps) => `
-        <label class="flex items-center justify-between p-3 rounded-lg border hover:bg-slate-50 cursor-pointer">
-          <div>
-            <div class="text-sm font-medium text-slate-800">${escapeHtml(ps.name)}</div>
-            <div class="text-xs text-slate-500">${escapeHtml(ps.description || ps.permission_key)}</div>
-          </div>
-          <input type="checkbox" ${assignedSet.has(ps.id) ? 'checked' : ''}
-            onchange="toggleUserPermissionSet('${escapeHtml(activeUserId)}', '${escapeHtml(ps.id)}', this.checked)">
-        </label>
+        <div class="flex items-center justify-between p-3 rounded-lg border hover:bg-slate-50">
+          <label class="flex items-center gap-3 flex-1 cursor-pointer">
+            <input type="checkbox" ${assignedSet.has(ps.id) ? 'checked' : ''}
+              onchange="toggleUserPermissionSet('${escapeHtml(activeUserId)}', '${escapeHtml(ps.id)}', this.checked)">
+            <div>
+              <div class="text-sm font-medium text-slate-800">${escapeHtml(ps.name)} <span class="text-xs font-mono text-slate-400">(${escapeHtml(ps.permission_key)})</span></div>
+              <div class="text-xs text-slate-500">${escapeHtml(ps.description || '')}</div>
+            </div>
+          </label>
+          <button type="button" onclick="deletePermSet('${escapeHtml(ps.id)}')" class="text-xs text-red-600 hover:underline ml-4">Delete</button>
+        </div>
       `).join('')}
     </div>
   `;
+}
+
+function openNewPermSetModal() {
+  const modal = document.getElementById('crm-modal');
+  document.getElementById('modal-title').textContent = 'New Permission Set';
+  document.getElementById('modal-body').innerHTML = `
+    <form id="permset-form" class="space-y-3">
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Name *</label>
+        <input type="text" id="ps-name" required placeholder="e.g. Export Customer Data" class="w-full border rounded-lg px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Permission Key *</label>
+        <input type="text" id="ps-key" required placeholder="e.g. customer_data_export" class="w-full border rounded-lg px-3 py-2 text-sm font-mono">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Description</label>
+        <input type="text" id="ps-desc" class="w-full border rounded-lg px-3 py-2 text-sm">
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded-lg text-sm">Cancel</button>
+        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium">Create</button>
+      </div>
+    </form>
+  `;
+  modal.classList.remove('hidden');
+
+  document.getElementById('permset-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const sb = getSupabaseClient();
+    const { error } = await sb.from('crm_permission_sets').insert({
+      name: document.getElementById('ps-name').value.trim(),
+      permission_key: document.getElementById('ps-key').value.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_'),
+      description: document.getElementById('ps-desc').value.trim() || null,
+    });
+    if (error) return alert('Error: ' + error.message);
+    closeModal();
+    await renderPermissionSets();
+  };
+}
+
+async function deletePermSet(id) {
+  if (!confirm('Delete this permission set?')) return;
+  const sb = getSupabaseClient();
+  const { error } = await sb.from('crm_permission_sets').delete().eq('id', id);
+  if (error) return alert('Error: ' + error.message);
+  await renderPermissionSets();
 }
 
 async function toggleUserPermissionSet(userId, permSetId, enabled) {
