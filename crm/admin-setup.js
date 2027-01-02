@@ -1,7 +1,9 @@
-// Admin Setup: Full CRUD for Users, Profiles, Role Hierarchy, Permission Sets & Object Manager
+// Dhami Group CRM - Admin Setup
+// Users, Profiles, Role Hierarchy, Permission Sets & Object Manager
+
 function getSupabaseClient() {
   if (!window.sb) {
-    throw new Error('Supabase client is not initialized. Check crm/js/config.js.');
+    throw new Error('Supabase client is not initialized. Check crm/config.js.');
   }
   return window.sb;
 }
@@ -15,20 +17,122 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function showSetupToast(message, isError = false) {
+  const existing = document.getElementById('setup-toast');
+  if (existing) existing.remove();
+
+  const el = document.createElement('div');
+  el.id = 'setup-toast';
+  el.className = `fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium text-white ${
+    isError ? 'bg-red-600' : 'bg-slate-900'
+  }`;
+  el.textContent = message;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// ============================================================
+// EFFECTIVE PERMISSIONS HELPER (Profile OR Assigned Permission Sets)
+// ============================================================
+async function loadEffectivePermissions(userId) {
+  const sb = getSupabaseClient();
+  const empty = { isAdmin: false, byObject: {} };
+  if (!userId) return empty;
+
+  const { data: profile } = await sb
+    .from('users_profile')
+    .select('id, role, is_active, is_frozen, profile_id')
+    .eq('id', userId)
+    .single();
+
+  if (!profile || !profile.is_active || profile.is_frozen) {
+    return empty;
+  }
+
+  if (profile.role === 'Admin') {
+    window.__effectivePermissions = { isAdmin: true, byObject: {} };
+    return window.__effectivePermissions;
+  }
+
+  const byObject = {};
+  const mergePerms = (rows) => {
+    (rows || []).forEach((r) => {
+      const curr = byObject[r.object_api_name] || {
+        can_create: false,
+        can_read: false,
+        can_edit: false,
+        can_delete: false,
+        view_all: false,
+      };
+      byObject[r.object_api_name] = {
+        can_create: curr.can_create || Boolean(r.can_create),
+        can_read: curr.can_read || Boolean(r.can_read),
+        can_edit: curr.can_edit || Boolean(r.can_edit),
+        can_delete: curr.can_delete || Boolean(r.can_delete),
+        view_all: curr.view_all || Boolean(r.view_all),
+      };
+    });
+  };
+
+  if (profile.profile_id) {
+    const { data: profPerms } = await sb
+      .from('profile_object_permissions')
+      .select('object_api_name, can_create, can_read, can_edit, can_delete, view_all')
+      .eq('profile_id', profile.profile_id);
+    mergePerms(profPerms);
+  }
+
+  const { data: assignedSets } = await sb
+    .from('user_permission_sets')
+    .select('permission_set_id')
+    .eq('user_id', userId);
+
+  const permSetIds = (assignedSets || []).map((x) => x.permission_set_id);
+  if (permSetIds.length > 0) {
+    const { data: psPerms } = await sb
+      .from('permission_set_object_permissions')
+      .select('object_api_name, can_create, can_read, can_edit, can_delete, view_all')
+      .in('permission_set_id', permSetIds);
+    mergePerms(psPerms);
+  }
+
+  window.__effectivePermissions = { isAdmin: false, byObject };
+  return window.__effectivePermissions;
+}
+
+function canUserObjectAction(objectApi, action) {
+  const perms = window.__effectivePermissions;
+  if (!perms) return false;
+  if (perms.isAdmin) return true;
+  const map = {
+    create: 'can_create',
+    read: 'can_read',
+    edit: 'can_edit',
+    delete: 'can_delete',
+    view_all: 'view_all',
+  };
+  const col = map[action];
+  if (!col) return false;
+  return Boolean(perms.byObject?.[objectApi]?.[col]);
+}
+
+// ============================================================
+// SETUP SHELL
+// ============================================================
 async function loadAdminSetup(defaultTab = 'users') {
   const main = document.getElementById('main-content');
   main.innerHTML = `
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="text-2xl font-bold text-slate-800">Admin Setup</h2>
+        <h2 class="text-2xl font-bold text-slate-800">Setup</h2>
         <p class="text-sm text-slate-500">Manage users, profiles, role hierarchy, permission sets, and object metadata.</p>
       </div>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" onclick="renderUserManagement()" class="px-3.5 py-2 bg-slate-900 text-white rounded-lg text-sm font-medium hover:bg-slate-800">Users</button>
-        <button type="button" onclick="renderProfilesMatrix()" class="px-3.5 py-2 bg-slate-700 text-white rounded-lg text-sm font-medium hover:bg-slate-800">Profiles</button>
-        <button type="button" onclick="renderRoleHierarchy()" class="px-3.5 py-2 bg-slate-700 text-white rounded-lg text-sm font-medium hover:bg-slate-800">Role Hierarchy</button>
-        <button type="button" onclick="renderPermissionSets()" class="px-3.5 py-2 bg-slate-700 text-white rounded-lg text-sm font-medium hover:bg-slate-800">Permission Sets</button>
-        <button type="button" onclick="renderObjectManager()" class="px-3.5 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">Object Manager</button>
+      <div id="setup-tabs" class="flex flex-wrap gap-2">
+        <button type="button" data-tab="users" onclick="renderUserManagement()" class="setup-tab px-3.5 py-2 rounded-lg text-sm font-medium border">Users</button>
+        <button type="button" data-tab="profiles" onclick="renderProfilesMatrix()" class="setup-tab px-3.5 py-2 rounded-lg text-sm font-medium border">Profiles</button>
+        <button type="button" data-tab="roles" onclick="renderRoleHierarchy()" class="setup-tab px-3.5 py-2 rounded-lg text-sm font-medium border">Role Hierarchy</button>
+        <button type="button" data-tab="perms" onclick="renderPermissionSets()" class="setup-tab px-3.5 py-2 rounded-lg text-sm font-medium border">Permission Sets</button>
+        <button type="button" data-tab="objects" onclick="renderObjectManager()" class="setup-tab px-3.5 py-2 rounded-lg text-sm font-medium border">Object Manager</button>
       </div>
     </div>
     <div id="setup-body" class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">Loading...</div>
@@ -41,12 +145,28 @@ async function loadAdminSetup(defaultTab = 'users') {
   return renderUserManagement();
 }
 
+function setActiveSetupTab(tabName) {
+  document.querySelectorAll('.setup-tab').forEach((btn) => {
+    const active = btn.getAttribute('data-tab') === tabName;
+    btn.className = active
+      ? 'setup-tab px-3.5 py-2 rounded-lg text-sm font-medium bg-slate-900 text-white border border-slate-900'
+      : 'setup-tab px-3.5 py-2 rounded-lg text-sm font-medium bg-white text-slate-700 border border-slate-300 hover:bg-slate-50';
+  });
+}
+
 // ============================================================
-// 1. USERS & + NEW USER (EDGE FUNCTION: create-crm-user)
+// 1. USERS (CREATE VIA EDGE FUNCTION, EDIT, FREEZE, ACTIVATE)
 // ============================================================
 async function renderUserManagement() {
+  setActiveSetupTab('users');
   const body = document.getElementById('setup-body');
-  const sb = getSupabaseClient();
+  let sb;
+  try {
+    sb = getSupabaseClient();
+  } catch (err) {
+    body.innerHTML = `<p class="text-sm text-red-600">${escapeHtml(err.message)}</p>`;
+    return;
+  }
 
   const [usersRes, profilesRes, rolesRes] = await Promise.all([
     sb.from('users_profile').select('*').order('created_at'),
@@ -73,7 +193,7 @@ async function renderUserManagement() {
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b">
       <div>
         <h3 class="text-lg font-semibold text-slate-800">Users (${users.length})</h3>
-        <p class="text-xs text-slate-500">Create accounts, assign profiles &amp; roles, set reporting managers, or freeze login access.</p>
+        <p class="text-xs text-slate-500">Provision accounts, assign profiles and roles, set reporting managers, or freeze access.</p>
       </div>
       <button type="button" onclick="openNewUserModal()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New User</button>
     </div>
@@ -82,7 +202,7 @@ async function renderUserManagement() {
       <table class="w-full text-left text-sm">
         <thead class="bg-slate-50 text-slate-600 border-b">
           <tr>
-            <th class="py-3 px-3">Name / Title</th>
+            <th class="py-3 px-3">Name</th>
             <th class="py-3 px-3">Email</th>
             <th class="py-3 px-3">Profile</th>
             <th class="py-3 px-3">Role</th>
@@ -103,7 +223,11 @@ async function renderUserManagement() {
               <td class="py-3 px-3 text-xs">${escapeHtml(roleMap[u.role_id] || u.role || '-')}</td>
               <td class="py-3 px-3 text-xs text-slate-600">${escapeHtml(userMap[u.manager_id] || '-')}</td>
               <td class="py-3 px-3">
-                <span class="px-2 py-1 rounded-full text-xs ${u.is_frozen ? 'bg-amber-100 text-amber-800' : (u.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700')}">
+                <span class="px-2 py-1 rounded-full text-xs ${
+                  u.is_frozen
+                    ? 'bg-amber-100 text-amber-800'
+                    : (u.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700')
+                }">
                   ${u.is_frozen ? 'Frozen' : (u.is_active ? 'Active' : 'Inactive')}
                 </span>
               </td>
@@ -127,7 +251,7 @@ async function renderUserManagement() {
 function openNewUserModal() {
   const { profiles = [], roles = [], users = [] } = window.__setupCache || {};
   const modal = document.getElementById('crm-modal');
-  document.getElementById('modal-title').textContent = 'New CRM User';
+  document.getElementById('modal-title').textContent = 'New User';
   document.getElementById('modal-body').innerHTML = `
     <form id="new-user-form" class="space-y-3">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -165,7 +289,7 @@ function openNewUserModal() {
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-700 mb-1">Role Hierarchy</label>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Role</label>
           <select id="nu-role-id" class="w-full border rounded-lg px-2.5 py-2 text-sm">
             <option value="">-- Select --</option>
             ${roles.map((r) => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.role_name)}</option>`).join('')}
@@ -181,7 +305,7 @@ function openNewUserModal() {
       </div>
       <div class="flex items-center gap-2 pt-1">
         <input type="checkbox" id="nu-invite" class="rounded">
-        <label for="nu-invite" class="text-xs text-slate-700">Send email invite (uncheck to set temporary password below)</label>
+        <label for="nu-invite" class="text-xs text-slate-700">Send email invite instead of setting a temporary password</label>
       </div>
       <div id="nu-pass-wrap">
         <label class="block text-xs font-medium text-slate-700 mb-1">Temporary Password (min 6 chars)</label>
@@ -236,6 +360,7 @@ function openNewUserModal() {
       if (data?.error) throw new Error(data.error);
 
       closeModal();
+      showSetupToast('User created.');
       await renderUserManagement();
     } catch (err) {
       errEl.textContent = err.message || 'Failed to create user.';
@@ -289,7 +414,7 @@ function openEditUserModal(userId) {
           </select>
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-700 mb-1">Role Hierarchy</label>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Role</label>
           <select id="eu-role-id" class="w-full border rounded-lg px-2.5 py-2 text-sm">
             <option value="">-- Select --</option>
             ${roles.map((r) => `<option value="${escapeHtml(r.id)}" ${user.role_id === r.id ? 'selected' : ''}>${escapeHtml(r.role_name)}</option>`).join('')}
@@ -325,8 +450,9 @@ function openEditUserModal(userId) {
       manager_id: document.getElementById('eu-manager').value || null,
     }).eq('id', userId);
 
-    if (error) return alert('Error: ' + error.message);
+    if (error) return showSetupToast('Error: ' + error.message, true);
     closeModal();
+    showSetupToast('User updated.');
     await renderUserManagement();
   };
 }
@@ -334,14 +460,16 @@ function openEditUserModal(userId) {
 async function toggleUserFreeze(userId, freeze) {
   const sb = getSupabaseClient();
   const { error } = await sb.from('users_profile').update({ is_frozen: freeze }).eq('id', userId);
-  if (error) return alert('Error: ' + error.message);
+  if (error) return showSetupToast('Error: ' + error.message, true);
+  showSetupToast(freeze ? 'User frozen.' : 'User unfrozen.');
   await renderUserManagement();
 }
 
 async function toggleUserActive(userId, active) {
   const sb = getSupabaseClient();
   const { error } = await sb.from('users_profile').update({ is_active: active }).eq('id', userId);
-  if (error) return alert('Error: ' + error.message);
+  if (error) return showSetupToast('Error: ' + error.message, true);
+  showSetupToast(active ? 'User activated.' : 'User deactivated.');
   await renderUserManagement();
 }
 
@@ -349,6 +477,7 @@ async function toggleUserActive(userId, active) {
 // 2. PROFILES (CREATE, CLONE, EDIT, DELETE + CRUD MATRIX)
 // ============================================================
 async function renderProfilesMatrix(selectedProfileId = null) {
+  setActiveSetupTab('profiles');
   const body = document.getElementById('setup-body');
   const sb = getSupabaseClient();
 
@@ -387,7 +516,7 @@ async function renderProfilesMatrix(selectedProfileId = null) {
 
     ${activeProfile?.description ? `<p class="text-xs text-slate-500 mb-4">${escapeHtml(activeProfile.description)}</p>` : ''}
 
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto border rounded-lg">
       <table class="w-full text-left text-sm">
         <thead class="bg-slate-50 text-slate-600 border-b">
           <tr>
@@ -460,15 +589,15 @@ function openProfileModal(mode = 'new') {
 
     if (isEdit) {
       const { error } = await sb.from('crm_profiles').update({ profile_name: name, description }).eq('id', activeProfile.id);
-      if (error) return alert('Error: ' + error.message);
+      if (error) return showSetupToast('Error: ' + error.message, true);
       closeModal();
+      showSetupToast('Profile updated.');
       return renderProfilesMatrix(activeProfile.id);
     }
 
     const { data, error } = await sb.from('crm_profiles').insert({ profile_name: name, description, is_system: false }).select().single();
-    if (error) return alert('Error: ' + error.message);
+    if (error) return showSetupToast('Error: ' + error.message, true);
 
-    // If cloning, copy all object permissions from the source profile
     if (isClone && perms.length > 0) {
       const clonedPerms = perms.map((p) => ({
         profile_id: data.id,
@@ -483,15 +612,17 @@ function openProfileModal(mode = 'new') {
     }
 
     closeModal();
+    showSetupToast(isClone ? 'Profile cloned.' : 'Profile created.');
     return renderProfilesMatrix(data.id);
   };
 }
 
 async function deleteProfile(profileId) {
-  if (!confirm('Delete this profile? Users assigned to it will be unlinked.')) return;
+  if (!confirm('Delete this profile? Assigned users will be unlinked.')) return;
   const sb = getSupabaseClient();
   const { error } = await sb.from('crm_profiles').delete().eq('id', profileId);
-  if (error) return alert('Error: ' + error.message);
+  if (error) return showSetupToast('Error: ' + error.message, true);
+  showSetupToast('Profile deleted.');
   await renderProfilesMatrix();
 }
 
@@ -502,13 +633,15 @@ async function saveProfilePermission(profileId, objectApi, field, value) {
     object_api_name: objectApi,
     [field]: value,
   }, { onConflict: 'profile_id,object_api_name' });
-  if (error) alert('Error: ' + error.message);
+  if (error) return showSetupToast('Error: ' + error.message, true);
+  showSetupToast('Profile permission saved.');
 }
 
 // ============================================================
 // 3. ROLE HIERARCHY (CREATE, EDIT/REPARENT, DELETE)
 // ============================================================
 async function renderRoleHierarchy() {
+  setActiveSetupTab('roles');
   const body = document.getElementById('setup-body');
   const sb = getSupabaseClient();
   const { data: roles = [] } = await sb.from('crm_roles').select('*').order('role_name');
@@ -547,7 +680,7 @@ async function renderRoleHierarchy() {
     <div class="flex items-center justify-between mb-5 pb-4 border-b">
       <div>
         <h3 class="text-lg font-semibold text-slate-800">Role Hierarchy</h3>
-        <p class="text-xs text-slate-500">Create, edit, reparent, or delete roles in your reporting tree.</p>
+        <p class="text-xs text-slate-500">Create, edit, reparent, or delete roles in the reporting hierarchy.</p>
       </div>
       <button type="button" onclick="openRoleModal()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New Role</button>
     </div>
@@ -601,69 +734,131 @@ function openRoleModal(roleId = null) {
       ? await sb.from('crm_roles').update(payload).eq('id', existing.id)
       : await sb.from('crm_roles').insert(payload);
 
-    if (res.error) return alert('Error: ' + res.error.message);
+    if (res.error) return showSetupToast('Error: ' + res.error.message, true);
     closeModal();
+    showSetupToast(existing ? 'Role updated.' : 'Role created.');
     await renderRoleHierarchy();
   };
 }
 
 async function deleteRole(roleId) {
-  if (!confirm('Delete this role? Sub-roles and assigned users will become unlinked.')) return;
+  if (!confirm('Delete this role? Child roles and users will be unlinked.')) return;
   const sb = getSupabaseClient();
   const { error } = await sb.from('crm_roles').delete().eq('id', roleId);
-  if (error) return alert('Error: ' + error.message);
+  if (error) return showSetupToast('Error: ' + error.message, true);
+  showSetupToast('Role deleted.');
   await renderRoleHierarchy();
 }
 
 // ============================================================
-// 4. PERMISSION SETS (CREATE, DELETE & ASSIGN TO USERS)
+// 4. PERMISSION SETS (OBJECT CRUD MATRIX + USER ASSIGNMENT)
 // ============================================================
-async function renderPermissionSets(selectedUserId = null) {
+async function renderPermissionSets(selectedPermSetId = null) {
+  setActiveSetupTab('perms');
   const body = document.getElementById('setup-body');
   const sb = getSupabaseClient();
 
-  const [usersRes, permSetsRes] = await Promise.all([
-    sb.from('users_profile').select('id, full_name, email').order('full_name'),
+  const [permSetsRes, objectsRes, usersRes] = await Promise.all([
     sb.from('crm_permission_sets').select('*').order('name'),
+    sb.from('crm_objects').select('*').order('label'),
+    sb.from('users_profile').select('id, full_name, email').order('full_name'),
   ]);
 
-  const users = usersRes.data || [];
   const permSets = permSetsRes.data || [];
-  const activeUserId = selectedUserId || users[0]?.id;
+  const objects = objectsRes.data || [];
+  const users = usersRes.data || [];
+  const activePS = permSets.find((p) => p.id === selectedPermSetId) || permSets[0] || null;
+  const activePSId = activePS?.id || null;
 
-  const { data: assigned = [] } = activeUserId
-    ? await sb.from('user_permission_sets').select('permission_set_id').eq('user_id', activeUserId)
-    : { data: [] };
+  let psPerms = [];
+  let assignedUserIds = new Set();
 
-  const assignedSet = new Set(assigned.map((a) => a.permission_set_id));
+  if (activePSId) {
+    const [permsRes, assignRes] = await Promise.all([
+      sb.from('permission_set_object_permissions').select('*').eq('permission_set_id', activePSId),
+      sb.from('user_permission_sets').select('user_id').eq('permission_set_id', activePSId),
+    ]);
+    psPerms = permsRes.data || [];
+    assignedUserIds = new Set((assignRes.data || []).map((a) => a.user_id));
+  }
+
+  const permMap = Object.fromEntries(psPerms.map((p) => [p.object_api_name, p]));
 
   body.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b">
-      <div class="flex items-center gap-3">
-        <label class="text-sm font-semibold text-slate-700">Assign to User:</label>
+      <div class="flex flex-wrap items-center gap-3">
+        <label class="text-sm font-semibold text-slate-700">Permission Set:</label>
         <select onchange="renderPermissionSets(this.value)" class="border rounded-lg px-3 py-2 text-sm">
-          ${users.map((u) => `<option value="${escapeHtml(u.id)}" ${u.id === activeUserId ? 'selected' : ''}>${escapeHtml(u.full_name)} (${escapeHtml(u.email)})</option>`).join('')}
+          ${permSets.length === 0
+            ? '<option value="">No permission sets</option>'
+            : permSets.map((ps) => `<option value="${escapeHtml(ps.id)}" ${ps.id === activePSId ? 'selected' : ''}>${escapeHtml(ps.name)}</option>`).join('')}
         </select>
+        ${activePS ? `<button type="button" onclick="deletePermSet('${escapeHtml(activePS.id)}')" class="px-3 py-1.5 border border-red-200 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50">Delete</button>` : ''}
       </div>
       <button type="button" onclick="openNewPermSetModal()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New Permission Set</button>
     </div>
 
-    <div class="space-y-2">
-      ${permSets.map((ps) => `
-        <div class="flex items-center justify-between p-3 rounded-lg border hover:bg-slate-50">
-          <label class="flex items-center gap-3 flex-1 cursor-pointer">
-            <input type="checkbox" ${assignedSet.has(ps.id) ? 'checked' : ''}
-              onchange="toggleUserPermissionSet('${escapeHtml(activeUserId)}', '${escapeHtml(ps.id)}', this.checked)">
+    ${!activePS ? `<p class="text-sm text-slate-500">Create a Permission Set to grant additive object permissions.</p>` : `
+      <p class="text-xs text-slate-500 mb-4">${escapeHtml(activePS.description || 'Additive object permissions merged on top of the user profile.')}</p>
+
+      <h4 class="text-sm font-semibold text-slate-800 mb-2">Object Permissions</h4>
+      <div class="overflow-x-auto mb-6 border rounded-lg">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-50 text-slate-600 border-b">
+            <tr>
+              <th class="py-2.5 px-4">Object</th>
+              <th class="py-2.5 px-3 text-center">Create</th>
+              <th class="py-2.5 px-3 text-center">Read</th>
+              <th class="py-2.5 px-3 text-center">Edit</th>
+              <th class="py-2.5 px-3 text-center">Delete</th>
+              <th class="py-2.5 px-3 text-center">View All</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y">
+            ${objects.map((o) => {
+              const p = permMap[o.api_name] || {};
+              return `
+                <tr class="hover:bg-slate-50">
+                  <td class="py-2.5 px-4 font-medium">${escapeHtml(o.label)} <span class="text-xs text-slate-400 font-mono">(${escapeHtml(o.api_name)})</span></td>
+                  ${['can_create', 'can_read', 'can_edit', 'can_delete', 'view_all'].map((col) => `
+                    <td class="py-2.5 px-3 text-center">
+                      <input type="checkbox" ${p[col] ? 'checked' : ''}
+                        onchange="savePermSetObjectPermission('${escapeHtml(activePSId)}', '${escapeHtml(o.api_name)}', '${col}', this.checked)">
+                    </td>
+                  `).join('')}
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <h4 class="text-sm font-semibold text-slate-800 mb-2">Assigned Users</h4>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        ${users.map((u) => `
+          <label class="flex items-center gap-3 p-3 rounded-lg border hover:bg-slate-50 cursor-pointer">
+            <input type="checkbox" ${assignedUserIds.has(u.id) ? 'checked' : ''}
+              onchange="toggleUserPermissionSet('${escapeHtml(u.id)}', '${escapeHtml(activePSId)}', this.checked)">
             <div>
-              <div class="text-sm font-medium text-slate-800">${escapeHtml(ps.name)} <span class="text-xs font-mono text-slate-400">(${escapeHtml(ps.permission_key)})</span></div>
-              <div class="text-xs text-slate-500">${escapeHtml(ps.description || '')}</div>
+              <div class="text-sm font-medium text-slate-800">${escapeHtml(u.full_name)}</div>
+              <div class="text-xs text-slate-500">${escapeHtml(u.email)}</div>
             </div>
           </label>
-          <button type="button" onclick="deletePermSet('${escapeHtml(ps.id)}')" class="text-xs text-red-600 hover:underline ml-4">Delete</button>
-        </div>
-      `).join('')}
-    </div>
+        `).join('')}
+      </div>
+    `}
   `;
+}
+
+async function savePermSetObjectPermission(permSetId, objectApi, field, value) {
+  const sb = getSupabaseClient();
+  const { error } = await sb.from('permission_set_object_permissions').upsert({
+    permission_set_id: permSetId,
+    object_api_name: objectApi,
+    [field]: value,
+  }, { onConflict: 'permission_set_id,object_api_name' });
+  if (error) return showSetupToast('Error: ' + error.message, true);
+  showSetupToast('Permission set matrix saved.');
 }
 
 function openNewPermSetModal() {
@@ -673,15 +868,11 @@ function openNewPermSetModal() {
     <form id="permset-form" class="space-y-3">
       <div>
         <label class="block text-xs font-medium text-slate-700 mb-1">Name *</label>
-        <input type="text" id="ps-name" required placeholder="e.g. Export Customer Data" class="w-full border rounded-lg px-3 py-2 text-sm">
-      </div>
-      <div>
-        <label class="block text-xs font-medium text-slate-700 mb-1">Permission Key *</label>
-        <input type="text" id="ps-key" required placeholder="e.g. customer_data_export" class="w-full border rounded-lg px-3 py-2 text-sm font-mono">
+        <input type="text" id="ps-name" required placeholder="e.g. Account Delete Access" class="w-full border rounded-lg px-3 py-2 text-sm">
       </div>
       <div>
         <label class="block text-xs font-medium text-slate-700 mb-1">Description</label>
-        <input type="text" id="ps-desc" class="w-full border rounded-lg px-3 py-2 text-sm">
+        <input type="text" id="ps-desc" placeholder="Extra object access granted by this set" class="w-full border rounded-lg px-3 py-2 text-sm">
       </div>
       <div class="flex justify-end gap-2 pt-3 border-t">
         <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded-lg text-sm">Cancel</button>
@@ -694,40 +885,43 @@ function openNewPermSetModal() {
   document.getElementById('permset-form').onsubmit = async (e) => {
     e.preventDefault();
     const sb = getSupabaseClient();
-    const { error } = await sb.from('crm_permission_sets').insert({
-      name: document.getElementById('ps-name').value.trim(),
-      permission_key: document.getElementById('ps-key').value.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_'),
+    const name = document.getElementById('ps-name').value.trim();
+    const key = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `ps_${Date.now()}`;
+    const { data, error } = await sb.from('crm_permission_sets').insert({
+      name,
+      permission_key: key,
       description: document.getElementById('ps-desc').value.trim() || null,
-    });
-    if (error) return alert('Error: ' + error.message);
+    }).select().single();
+    if (error) return showSetupToast('Error: ' + error.message, true);
     closeModal();
-    await renderPermissionSets();
+    showSetupToast('Permission set created.');
+    await renderPermissionSets(data.id);
   };
 }
 
 async function deletePermSet(id) {
-  if (!confirm('Delete this permission set?')) return;
+  if (!confirm('Delete this permission set? All user assignments will be removed.')) return;
   const sb = getSupabaseClient();
   const { error } = await sb.from('crm_permission_sets').delete().eq('id', id);
-  if (error) return alert('Error: ' + error.message);
+  if (error) return showSetupToast('Error: ' + error.message, true);
+  showSetupToast('Permission set deleted.');
   await renderPermissionSets();
 }
 
 async function toggleUserPermissionSet(userId, permSetId, enabled) {
   const sb = getSupabaseClient();
-  if (enabled) {
-    const { error } = await sb.from('user_permission_sets').insert({ user_id: userId, permission_set_id: permSetId });
-    if (error) alert('Error: ' + error.message);
-  } else {
-    const { error } = await sb.from('user_permission_sets').delete().eq('user_id', userId).eq('permission_set_id', permSetId);
-    if (error) alert('Error: ' + error.message);
-  }
+  const res = enabled
+    ? await sb.from('user_permission_sets').insert({ user_id: userId, permission_set_id: permSetId })
+    : await sb.from('user_permission_sets').delete().eq('user_id', userId).eq('permission_set_id', permSetId);
+  if (res.error) return showSetupToast('Error: ' + res.error.message, true);
+  showSetupToast(enabled ? 'Permission set assigned.' : 'Permission set removed.');
 }
 
 // ============================================================
 // 5. OBJECT MANAGER (CUSTOM FIELDS)
 // ============================================================
 async function renderObjectManager(selectedObj = 'leads') {
+  setActiveSetupTab('objects');
   const body = document.getElementById('setup-body');
   const sb = getSupabaseClient();
 
@@ -758,7 +952,7 @@ async function renderObjectManager(selectedObj = 'leads') {
       <button type="button" onclick="openNewFieldModal('${escapeHtml(activeObj)}')" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">+ New Custom Field</button>
     </div>
 
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto border rounded-lg">
       <table class="w-full text-left text-sm">
         <thead class="bg-slate-50 text-slate-600 border-b">
           <tr>
@@ -853,8 +1047,9 @@ function openNewFieldModal(objectApi) {
       is_required: document.getElementById('nf-required').checked,
       is_custom: true,
     });
-    if (error) return alert('Error: ' + error.message);
+    if (error) return showSetupToast('Error: ' + error.message, true);
     closeModal();
+    showSetupToast('Custom field created.');
     await renderObjectManager(objectApi);
   };
 }
@@ -862,6 +1057,7 @@ function openNewFieldModal(objectApi) {
 async function toggleFieldStatus(fieldId, newStatus, selectedObj) {
   const sb = getSupabaseClient();
   const { error } = await sb.from('crm_fields').update({ is_active: newStatus }).eq('id', fieldId);
-  if (error) return alert('Error: ' + error.message);
+  if (error) return showSetupToast('Error: ' + error.message, true);
+  showSetupToast(newStatus ? 'Field activated.' : 'Field hidden.');
   await renderObjectManager(selectedObj);
 }
